@@ -41,16 +41,34 @@ def density(dist: MixedPareto, ticker: str, _min: float, _max: float) -> None:
 
     p = dist._pdf(x)
 
-    plt.plot(x[mask_l], p[mask_l], color="red")
-    plt.axvline(v_l, color="gray", linestyle="--", alpha=0.75)
-    plt.plot(x[mask_c], p[mask_c], color="blue")
-    plt.axvline(v_u, color="gray", linestyle="--", alpha=0.75)
+    plt.plot(x[mask_l], p[mask_l], color="red", label="GPD tails")
+    plt.axvline(v_l, color="dimgray", linestyle="--", alpha=0.75, label="Thresholds")
+    plt.plot(x[mask_c], p[mask_c], color="blue", label="Empirical center")
+    plt.axvline(v_u, color="dimgray", linestyle="--", alpha=0.75)
     plt.plot(x[mask_u], p[mask_u], color="red")
+    y_pos = max(p) * 0.75
+    plt.text(
+        v_l - 0.2,
+        y_pos,
+        f"{dist.q_l * 100:.2g}%",
+        ha="right",
+        color="dimgray",
+        fontsize=9,
+    )
+    plt.text(
+        v_u + 0.2,
+        y_pos,
+        f"{dist.q_u * 100:.2g}%",
+        ha="left",
+        color="dimgray",
+        fontsize=9,
+    )
     plt.title(f"{ticker} probability density function (PDF)")
     plt.xlabel("x")
     plt.ylabel("y")
     plt.xlim(_min - 0.05, _max + 0.05)
     plt.ylim(min(p) - 0.01, max(p) + 0.01)
+    plt.legend(loc="upper left", frameon=True)
     plt.grid(True, alpha=0.3)
 
     file_path = plots_dir / f"{ticker}.png"
@@ -78,7 +96,7 @@ def distribution(dist: MixedPareto, ticker: str, _min: float, _max: float) -> No
     plt.plot(t[mask_l], p[mask_l], color="red")
     plt.plot(t[mask_c], p[mask_c], color="blue")
     plt.plot(t[mask_u], p[mask_u], color="red")
-    plt.title(f"{ticker} cumulative distribution function")
+    plt.title(f"{ticker} cumulative distribution function (CDF)")
     plt.xlabel("t")
     plt.ylabel("p")
     plt.xlim(_min - 0.1, _max + 0.1)
@@ -113,7 +131,7 @@ def quantile(dist: MixedPareto, ticker: str) -> None:
     plt.plot(p[mask_l], t[mask_l], color="red")
     plt.plot(p[mask_c], t[mask_c], color="blue")
     plt.plot(p[mask_u], t[mask_u], color="red")
-    plt.title(f"{ticker} quantile function")
+    plt.title(f"{ticker} quantile function (PPF)")
     plt.xlabel("p")
     plt.ylabel("t")
     plt.xlim(-0.05, 1.05)
@@ -165,9 +183,9 @@ def _plot(ticker: str, data: np.ndarray, dist: MixedPareto, plots_dir: Path) -> 
 
     ppf_values = dist._ppf(p)
 
-    fig, axes = plt.subplots(nrows=2, ncols=2, figsize=(12, 9), constrained_layout=True)
+    fig, axes = plt.subplots(nrows=2, ncols=2, figsize=(13, 9), constrained_layout=True)
     fig.suptitle(
-        f"{ticker} GARCH standarized resiudals", fontsize=14, fontweight="bold"
+        f"{ticker} GARCH standardized residuals", fontsize=14, fontweight="bold"
     )
 
     # Histogram
@@ -178,16 +196,24 @@ def _plot(ticker: str, data: np.ndarray, dist: MixedPareto, plots_dir: Path) -> 
 
     # Density
     ax = axes[0, 1]
-    ax.plot(x[mask_l], pdf_values[mask_l], color="red")
-    ax.axvline(v_l, color="gray", linestyle="--", alpha=0.75)
-    ax.plot(x[mask_c], pdf_values[mask_c], color="blue")
-    ax.axvline(v_u, color="gray", linestyle="--", alpha=0.75)
+    ax.plot(x[mask_l], pdf_values[mask_l], color="red", label="GPD tails")
+    ax.axvline(v_l, color="dimgray", linestyle="--", alpha=0.75, label="Thresholds")
+    ax.plot(x[mask_c], pdf_values[mask_c], color="blue", label="Empirical center")
+    ax.axvline(v_u, color="dimgray", linestyle="--", alpha=0.75)
     ax.plot(x[mask_u], pdf_values[mask_u], color="red")
+    y_pos = max(pdf_values) * 0.75
+    ax.text(
+        v_l - 0.2, y_pos, f"{q_l * 100:.2g}%", ha="right", color="dimgray", fontsize=9
+    )
+    ax.text(
+        v_u + 0.2, y_pos, f"{q_u * 100:.2g}%", ha="left", color="dimgray", fontsize=9
+    )
     ax.set_title("Probability density function (PDF)")
     ax.set_xlabel("x")
     ax.set_ylabel("density")
     ax.set_xlim(_min - 0.05, _max + 0.05)
     ax.set_ylim(min(pdf_values) - 0.01, max(pdf_values) + 0.01)
+    ax.legend(loc="upper left", frameon=True)
     ax.grid(True, alpha=0.3)
 
     # Distribution
