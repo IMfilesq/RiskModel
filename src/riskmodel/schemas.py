@@ -35,3 +35,13 @@ class RiskMeasures:
     var: float
     es: float
     es_quantile: float
+
+
+@dataclass(frozen=True)
+class FRTBResults:
+    """Stores the results of FRTB backtest"""
+
+    mean_exc_975: float
+    mean_exc_99: float
+    failed_windows_975: int
+    failed_windows_99: int

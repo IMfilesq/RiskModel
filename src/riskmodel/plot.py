@@ -2,6 +2,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 from hydra.core.hydra_config import HydraConfig
 
 from riskmodel.data.market_data import MarketData
@@ -254,3 +255,39 @@ def graphs(data: MarketData, dist: dict[str, MixedPareto]) -> None:
 
     for ticker in data.df.columns:
         _plot(ticker, data.df[ticker].to_numpy(), dist[ticker], plots_dir)
+
+
+def frtb_violations_plot(df: pd.DataFrame) -> None:
+
+    base_path = Path(HydraConfig.get().runtime.output_dir)
+    plots_dir = base_path / "plots"
+
+    plots_dir.mkdir(parents=True, exist_ok=True)
+
+    x = range(1001, 1001 + len(df))
+
+    fig, axes = plt.subplots(nrows=2, ncols=1, figsize=(13, 9), sharex=True)
+    fig.suptitle("FRTB Backtest", fontsize=14, fontweight="bold")
+
+    ax = axes[0]
+    ax.plot(x, df["97.5_250d_sum"], color="blue", label="250d rolling exceptions")
+    ax.axhline(6.25, color="green", linestyle="--", label="Expected (6.25)")
+    ax.axhline(30, color="red", linestyle="--", label="FRTB limit (30)")
+    ax.set_title("VaR 97.5%")
+    ax.set_ylabel("Exceptions")
+    ax.legend()
+
+    ax = axes[1]
+    ax.plot(x, df["99_250d_sum"], color="blue", label="250d rolling exceptions")
+    ax.axhline(2.5, color="green", linestyle="--", label="Expected (2.5)")
+    ax.axhline(12, color="red", linestyle="--", label="FRTB limit (12)")
+    ax.set_title("VaR 99%")
+    ax.set_ylabel("Exceptions")
+    ax.tick_params(axis="x", rotation=45)
+    ax.set_xlabel("Day")
+    ax.legend()
+
+    file_path = plots_dir / "FRTB_results.png"
+    fig.tight_layout()
+    fig.savefig(file_path)
+    plt.close(fig)
