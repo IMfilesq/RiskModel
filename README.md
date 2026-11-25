@@ -11,3 +11,6 @@ uv run riskmodel
 uv run riskmodel model.lr=0.001
 # instalacja automatycznej weryfikacji kodu
 uv run pre-commit install
+
+# kompilacja raportu wymaga zainstalowanego quarto oraz tinytex (quarto install tinytex)
+QUARTO_PYTHON="$(uv run which python)" quarto render report/report.qmd --to pdf

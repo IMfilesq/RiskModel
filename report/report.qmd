@@ -1,0 +1,57 @@
+---
+title: "Model Ryzyka Rynkowego w Standardzie FRTB"
+date: "10.12.2026"
+author: "Igor Misterowicz, Filip Michewicz"
+lang: pl
+fig-align: center
+echo: false
+bibliography: references.bib
+csl: ieee.csl
+link-citations: true
+format:
+  pdf:
+    fig-format: pdf
+    fontsize: 12pt
+    tbl-cap-location: top
+    fig-cap-location: bottom
+    documentclass: scrartcl
+    header-includes:
+      - \setkomafont{disposition}{\normalcolor\bfseries\rmfamily}
+      - \usepackage{setspace}
+      - \onehalfspacing
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    colorlinks: false
+    papersize: a4
+    geometry:
+      - top=25mm
+      - bottom=25mm
+      - left=25mm
+      - right=25mm
+---
+
+# Wzór na E
+
+Wzór: $E = mc^2$
+
+## Wykres
+
+Przebieg przykładowych danych przedstawiono na rysunku [-@fig-przebieg].
+
+## Test odwołania
+
+Książka na której oparto większość metodologii to @mcneil2015qrm.
+
+```{python}
+#| label: fig-przebieg
+#| fig-cap: "Przykładowy wykres liniowy z pięciu punktów."
+
+import riskmodel
+import matplotlib.pyplot as plt
+
+plt.plot([1, 2, 3, 4, 5], [1, 2, 3, 4, 5])
+plt.show()
+```
+
+# Literatura
