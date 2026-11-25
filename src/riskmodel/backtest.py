@@ -36,10 +36,10 @@ def back_metrics(
     for split in _rolling_windows(data.df, window_size, step):
         train_data = MarketData(split.train)
         test_data = split.test
-        measures = main_model(market_data=train_data, cfg=cfg)
         actual_returns = (
             np.array(test_data.iloc[-1] / train_data.df.iloc[-1]).reshape(1, -1) - 1
         )
+        measures = main_model(market_data=train_data, cfg=cfg)
         weighted_returns = weighting(actual_returns, cfg.data.weights)
         portfolio_return = weighted_returns.sum()
         results["ES"].append(measures.es)
@@ -74,10 +74,10 @@ def frtb_backtest(data: MarketData, cfg: Config) -> pd.DataFrame:
     for split in _rolling_windows(data.df, 1000, 1):
         train_data = MarketData(split.train)
         test_data = split.test
-        measures = main_model(market_data=train_data, cfg=cfg)
         actual_returns = (
             np.array(test_data.iloc[-1] / train_data.df.iloc[-1]).reshape(1, -1) - 1
         )
+        measures = main_model(market_data=train_data, cfg=cfg)
         weighted_returns = weighting(actual_returns, cfg.data.weights)
         portfolio_return = weighted_returns.sum()
         results["VaR_97.5"].append(measures.var)

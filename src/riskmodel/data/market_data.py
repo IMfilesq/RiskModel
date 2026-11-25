@@ -28,7 +28,7 @@ class MarketData:
             raise ValueError("Data must contain at least 3 rows.")
 
         if data.shape[1] == 1:
-            raise ValueError("Data must contain at least 1 column.")
+            raise ValueError("Data must contain at least 2 columns.")
 
         if data.isna().any().any():
             raise ValueError("Data cannot contain NaN values.")
