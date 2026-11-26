@@ -3,33 +3,38 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 from hydra.core.hydra_config import HydraConfig
+from matplotlib.figure import Figure
 
 from riskmodel.data.market_data import MarketData
 from riskmodel.models.returns import MixedPareto
+from riskmodel.schemas import SingleFigResult
 
 
-def hist(data: np.ndarray, ticker: str) -> None:
-    "Creates and saves histograms in outputs folder in each run"
+def _get_plot_path(subdir: str, ticker: str) -> Path:
     base_path = Path(HydraConfig.get().runtime.output_dir)
-    plots_dir = base_path / "plots" / "resid_hist"
-
+    plots_dir = base_path / "plots" / subdir
     plots_dir.mkdir(parents=True, exist_ok=True)
-
-    plt.hist(data, bins="fd")
-    plt.title(f"{ticker} garch standardized residuals")
-    plt.grid(True, alpha=0.3)
-
-    file_path = plots_dir / f"{ticker}.png"
-    plt.savefig(file_path)
-    plt.close()
+    return plots_dir / f"{ticker}.png"
 
 
-def density(dist: MixedPareto, ticker: str, _min: float, _max: float) -> None:
+def hist(data: np.ndarray, ticker: str) -> Figure:
+    """Creates, saves, and returns a histogram in Hydra's output folder."""
+    fig, ax = plt.subplots()
+    file_path = _get_plot_path("resid_hist", ticker)
 
-    base_path = Path(HydraConfig.get().runtime.output_dir)
-    plots_dir = base_path / "plots" / "resid_pdf"
+    ax.hist(data, bins="fd")
+    ax.set_title(f"{ticker} garch standardized residuals")
+    ax.grid(True, alpha=0.3)
 
-    plots_dir.mkdir(parents=True, exist_ok=True)
+    fig.savefig(file_path)
+    plt.close(fig)
+    return fig
+
+
+def density(dist: MixedPareto, ticker: str, _min: float, _max: float) -> Figure:
+    """Creates, saves, and returns a PDF plot in Hydra's output folder."""
+    fig, ax = plt.subplots()
+    file_path = _get_plot_path("resid_pdf", ticker)
 
     v_l = dist.v_l
     v_u = dist.v_u
@@ -41,13 +46,14 @@ def density(dist: MixedPareto, ticker: str, _min: float, _max: float) -> None:
 
     p = dist._pdf(x)
 
-    plt.plot(x[mask_l], p[mask_l], color="red", label="GPD tails")
-    plt.axvline(v_l, color="dimgray", linestyle="--", alpha=0.75, label="Thresholds")
-    plt.plot(x[mask_c], p[mask_c], color="blue", label="Empirical center")
-    plt.axvline(v_u, color="dimgray", linestyle="--", alpha=0.75)
-    plt.plot(x[mask_u], p[mask_u], color="red")
+    ax.plot(x[mask_l], p[mask_l], color="red", label="GPD tails")
+    ax.axvline(v_l, color="dimgray", linestyle="--", alpha=0.75, label="Thresholds")
+    ax.plot(x[mask_c], p[mask_c], color="blue", label="Empirical center")
+    ax.axvline(v_u, color="dimgray", linestyle="--", alpha=0.75)
+    ax.plot(x[mask_u], p[mask_u], color="red")
+
     y_pos = max(p) * 0.75
-    plt.text(
+    ax.text(
         v_l - 0.2,
         y_pos,
         f"{dist.q_l * 100:.2g}%",
@@ -55,7 +61,7 @@ def density(dist: MixedPareto, ticker: str, _min: float, _max: float) -> None:
         color="dimgray",
         fontsize=9,
     )
-    plt.text(
+    ax.text(
         v_u + 0.2,
         y_pos,
         f"{dist.q_u * 100:.2g}%",
@@ -63,25 +69,24 @@ def density(dist: MixedPareto, ticker: str, _min: float, _max: float) -> None:
         color="dimgray",
         fontsize=9,
     )
-    plt.title(f"{ticker} probability density function (PDF)")
-    plt.xlabel("x")
-    plt.ylabel("y")
-    plt.xlim(_min - 0.05, _max + 0.05)
-    plt.ylim(min(p) - 0.01, max(p) + 0.01)
-    plt.legend(loc="upper left", frameon=True)
-    plt.grid(True, alpha=0.3)
 
-    file_path = plots_dir / f"{ticker}.png"
-    plt.savefig(file_path)
-    plt.close()
+    ax.set_title(f"{ticker} probability density function (PDF)")
+    ax.set_xlabel("x")
+    ax.set_ylabel("y")
+    ax.set_xlim(_min - 0.05, _max + 0.05)
+    ax.set_ylim(min(p) - 0.01, max(p) + 0.01)
+    ax.legend(loc="upper left", frameon=True)
+    ax.grid(True, alpha=0.3)
+
+    fig.savefig(file_path)
+    plt.close(fig)
+    return fig
 
 
-def distribution(dist: MixedPareto, ticker: str, _min: float, _max: float) -> None:
-
-    base_path = Path(HydraConfig.get().runtime.output_dir)
-    plots_dir = base_path / "plots" / "resid_cdf"
-
-    plots_dir.mkdir(parents=True, exist_ok=True)
+def distribution(dist: MixedPareto, ticker: str, _min: float, _max: float) -> Figure:
+    """Creates, saves, and returns a CDF plot in Hydra's output folder."""
+    fig, ax = plt.subplots()
+    file_path = _get_plot_path("resid_cdf", ticker)
 
     v_l = dist.v_l
     v_u = dist.v_u
@@ -93,27 +98,26 @@ def distribution(dist: MixedPareto, ticker: str, _min: float, _max: float) -> No
 
     p = dist._cdf(t)
 
-    plt.plot(t[mask_l], p[mask_l], color="red")
-    plt.plot(t[mask_c], p[mask_c], color="blue")
-    plt.plot(t[mask_u], p[mask_u], color="red")
-    plt.title(f"{ticker} cumulative distribution function (CDF)")
-    plt.xlabel("t")
-    plt.ylabel("p")
-    plt.xlim(_min - 0.1, _max + 0.1)
-    plt.ylim(-0.05, 1.05)
-    plt.grid(True, alpha=0.3)
+    ax.plot(t[mask_l], p[mask_l], color="red")
+    ax.plot(t[mask_c], p[mask_c], color="blue")
+    ax.plot(t[mask_u], p[mask_u], color="red")
 
-    file_path = plots_dir / f"{ticker}.png"
-    plt.savefig(file_path)
-    plt.close()
+    ax.set_title(f"{ticker} cumulative distribution function (CDF)")
+    ax.set_xlabel("t")
+    ax.set_ylabel("p")
+    ax.set_xlim(_min - 0.1, _max + 0.1)
+    ax.set_ylim(-0.05, 1.05)
+    ax.grid(True, alpha=0.3)
+
+    fig.savefig(file_path)
+    plt.close(fig)
+    return fig
 
 
-def quantile(dist: MixedPareto, ticker: str) -> None:
-
-    base_path = Path(HydraConfig.get().runtime.output_dir)
-    plots_dir = base_path / "plots" / "resid_ppf"
-
-    plots_dir.mkdir(parents=True, exist_ok=True)
+def quantile(dist: MixedPareto, ticker: str) -> Figure:
+    """Creates, saves, and returns a PPF plot in Hydra's output folder."""
+    fig, ax = plt.subplots()
+    file_path = _get_plot_path("resid_ppf", ticker)
 
     _min_p = 0.001
     _max_p = 0.999
@@ -128,22 +132,27 @@ def quantile(dist: MixedPareto, ticker: str) -> None:
 
     t = dist._ppf(p)
 
-    plt.plot(p[mask_l], t[mask_l], color="red")
-    plt.plot(p[mask_c], t[mask_c], color="blue")
-    plt.plot(p[mask_u], t[mask_u], color="red")
-    plt.title(f"{ticker} quantile function (PPF)")
-    plt.xlabel("p")
-    plt.ylabel("t")
-    plt.xlim(-0.05, 1.05)
-    plt.ylim(min(t) - 0.1, max(t) + 0.1)
-    plt.grid(True, alpha=0.3)
+    ax.plot(p[mask_l], t[mask_l], color="red")
+    ax.plot(p[mask_c], t[mask_c], color="blue")
+    ax.plot(p[mask_u], t[mask_u], color="red")
 
-    file_path = plots_dir / f"{ticker}.png"
-    plt.savefig(file_path)
-    plt.close()
+    ax.set_title(f"{ticker} quantile function (PPF)")
+    ax.set_xlabel("p")
+    ax.set_ylabel("t")
+    ax.set_xlim(-0.05, 1.05)
+    ax.set_ylim(min(t) - 0.1, max(t) + 0.1)
+    ax.grid(True, alpha=0.3)
+
+    fig.savefig(file_path)
+    plt.close(fig)
+    return fig
 
 
-def graphs_single(data: MarketData, dist: dict[str, MixedPareto]) -> None:
+def graphs_single(data: MarketData, dist: dict[str, MixedPareto]) -> SingleFigResult:
+    hists = {}
+    dens = {}
+    dists = {}
+    quantiles = {}
 
     for ticker in data.df.columns:
         data_single = data.df[ticker].to_numpy()
@@ -151,14 +160,15 @@ def graphs_single(data: MarketData, dist: dict[str, MixedPareto]) -> None:
         _min = min(data_single)
         _max = max(data_single)
 
-        hist(data_single, ticker)
-        density(dist_single, ticker, _min, _max)
-        distribution(dist_single, ticker, _min, _max)
-        quantile(dist_single, ticker)
+        hists[ticker] = hist(data_single, ticker)
+        dens[ticker] = density(dist_single, ticker, _min, _max)
+        dists[ticker] = distribution(dist_single, ticker, _min, _max)
+        quantiles[ticker] = quantile(dist_single, ticker)
+
+    return SingleFigResult(hist=hists, quantile=quantiles, dist=dists, density=dens)
 
 
-def _plot(ticker: str, data: np.ndarray, dist: MixedPareto, plots_dir: Path) -> None:
-
+def _plot(ticker: str, data: np.ndarray, dist: MixedPareto, plots_dir: Path) -> Figure:
     _min = min(data)
     _max = max(data)
     v_l = dist.v_l
@@ -240,17 +250,23 @@ def _plot(ticker: str, data: np.ndarray, dist: MixedPareto, plots_dir: Path) -> 
     ax.set_ylim(min(ppf_values) - 0.1, max(ppf_values) + 0.1)
     ax.grid(True, alpha=0.3)
 
+    plots_dir.mkdir(parents=True, exist_ok=True)
     file_path = plots_dir / f"{ticker}.png"
-    fig.savefig(file_path)
+    fig.savefig(file_path, bbox_inches="tight")
     plt.close(fig)
+    return fig
 
 
-def graphs(data: MarketData, dist: dict[str, MixedPareto]) -> None:
+def graphs(data: MarketData, dist: dict[str, MixedPareto]) -> dict[str, Figure]:
 
     base_path = Path(HydraConfig.get().runtime.output_dir)
     plots_dir = base_path / "plots" / "stacked_plots"
 
     plots_dir.mkdir(parents=True, exist_ok=True)
 
+    result = {}
     for ticker in data.df.columns:
-        _plot(ticker, data.df[ticker].to_numpy(), dist[ticker], plots_dir)
+        result[ticker] = _plot(
+            ticker, data.df[ticker].to_numpy(), dist[ticker], plots_dir
+        )
+    return result

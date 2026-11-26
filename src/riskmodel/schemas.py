@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 import pandas as pd
+from matplotlib.figure import Figure
 
 
 @dataclass(frozen=True)
@@ -35,3 +36,45 @@ class RiskMeasures:
     var: float
     es: float
     es_quantile: float
+
+
+@dataclass(frozen=True)
+class TestResult:
+    pre_vol_arch: pd.DataFrame
+    pre_vol_statio: pd.DataFrame
+    pre_vol_autocorr: pd.DataFrame
+    post_vol_arch: pd.DataFrame
+    post_vol_statio: pd.DataFrame
+    post_vol_autocorr: pd.DataFrame
+    normality: pd.DataFrame
+
+
+@dataclass(frozen=True)
+class GarchResult:
+    pvals: pd.DataFrame
+    coefs: pd.DataFrame
+
+
+@dataclass(frozen=True)
+class SingleFigResult:
+    hist: dict[str, Figure]
+    quantile: dict[str, Figure]
+    dist: dict[str, Figure]
+    density: dict[str, Figure]
+
+
+@dataclass(frozen=True)
+class FigResult:
+    single: SingleFigResult
+    multi: dict[str, Figure]
+
+
+@dataclass(frozen=True)
+class ModelResult:
+    """Stores all the data from a riskmodel run"""
+
+    scaling_factors: dict[str, float]
+    fig: FigResult | None
+    risk_measures: RiskMeasures
+    garch: GarchResult
+    test: TestResult

@@ -14,7 +14,7 @@ from riskmodel.models.garch import (
 )
 from riskmodel.models.returns import mixed
 from riskmodel.plot import graphs, graphs_single
-from riskmodel.schemas import RiskMeasures
+from riskmodel.schemas import FigResult, GarchResult, ModelResult, TestResult
 from riskmodel.simulations.risk_metrics import metrics
 from riskmodel.simulations.simulation import simulation_garch
 from riskmodel.stat_tests import het_test, multi_ac_tests, normality_tests, statio_tests
@@ -22,7 +22,7 @@ from riskmodel.stat_tests import het_test, multi_ac_tests, normality_tests, stat
 logger = getLogger(__name__)
 
 
-def main_model(cfg: Config, market_data: MarketData) -> RiskMeasures:
+def main_model(cfg: Config, market_data: MarketData) -> ModelResult:
     logger.info("Transforming to log returns")
     market_data.df = log_returns(market_data.df)
 
@@ -38,8 +38,8 @@ def main_model(cfg: Config, market_data: MarketData) -> RiskMeasures:
     print(ac_pvals)
 
     logger.info("Performing heteroscedasticy tests")
-    het_pvals = het_test(market_data.df)
-    print(het_pvals)
+    pre_vol_arch = het_test(market_data.df)
+    print(pre_vol_arch)
 
     if cfg.garch.aic_garch:
         logger.info(
@@ -57,19 +57,31 @@ def main_model(cfg: Config, market_data: MarketData) -> RiskMeasures:
     print(scaling_factors)
 
     logger.info("GARCH model param pvalues:")
-    print(get_pvals(garch_models))
+    garch_pvals = get_pvals(garch_models)
+    print(garch_pvals)
 
     logger.info("GARCH model params")
-    print(get_params(garch_models))
+    garch_params = get_params(garch_models)
+    print(garch_params)
 
     logger.info("Acessing GARCH models residuals")
     garch_resid = get_std_residuals(garch_models)
 
+    logger.info("Testing stationarity on standarized GARCH residuals")
+    resid_statio_pvals = statio_tests(garch_resid.df)
+    print(resid_statio_pvals)
+
+    logger.info("Testing autocorrelation on standarized GARCH residuals")
+    resid_ac_pvals = multi_ac_tests(garch_resid.df, cfg.test.lb_max_lag)
+    print(resid_ac_pvals)
+
     logger.info("Testing heteroscedasticy on standarized GARCH residuals")
-    print(het_test(garch_resid.df))
+    resid_arch_pvals = het_test(garch_resid.df)
+    print(resid_arch_pvals)
 
     logger.info("Testing normality on standarized GARCH residuals")
-    print(normality_tests(garch_resid))
+    normality_pvals = normality_tests(garch_resid)
+    print(normality_pvals)
 
     logger.info(
         "Fitting semi-parametric distribution with Pareto tails and a histogram-based body to data"
@@ -78,10 +90,14 @@ def main_model(cfg: Config, market_data: MarketData) -> RiskMeasures:
 
     if cfg.plot.create_plots:
         logger.info("Creating stacked graphs for GARCH standarized residuals")
-        graphs(garch_resid, dist_models)
+        stacked_figs = graphs(garch_resid, dist_models)
 
         logger.info("Creating single graphs for GARCH standarized residuals")
-        graphs_single(garch_resid, dist_models)
+        single_figs = graphs_single(garch_resid, dist_models)
+
+        fig = FigResult(single_figs, stacked_figs)
+    else:
+        fig = None
 
     logger.info("Setting up and fitting the Vine Copula (Student-t)")
     copula = _copula(garch_resid, dist_models)
@@ -114,4 +130,20 @@ def main_model(cfg: Config, market_data: MarketData) -> RiskMeasures:
         f"Estimated VaR: {risk_measures.var}, Estimated ES: {risk_measures.es}, Estimated ES quantile: {risk_measures.es_quantile}"
     )
 
-    return risk_measures
+    result = ModelResult(
+        scaling_factors=scaling_factors,
+        fig=fig,
+        risk_measures=risk_measures,
+        garch=GarchResult(garch_pvals, garch_params),
+        test=TestResult(
+            pre_vol_arch=pre_vol_arch,
+            pre_vol_statio=statio_pvals,
+            pre_vol_autocorr=ac_pvals,
+            post_vol_arch=resid_arch_pvals,
+            post_vol_statio=resid_statio_pvals,
+            post_vol_autocorr=resid_ac_pvals,
+            normality=normality_pvals,
+        ),
+    )
+
+    return result
