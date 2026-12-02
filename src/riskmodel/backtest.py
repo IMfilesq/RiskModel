@@ -32,12 +32,8 @@ def back_run(
     data: MarketData, window_size: int, step: int, cfg: Config
 ) -> BackRunResult:
     """Runs the backtest on the data and returns the raw numbers of VaR, ES and actual returns."""
-    i = 1
     results = {"ES": [], "VaR": [], "actual": [], "ES_quantile": []}
     for split in _rolling_windows(data.df, window_size, step):
-        if i == 4:
-            break
-        i = i + 1
         train_data = MarketData(split.train)
         test_data = split.test
         actual_returns = (
@@ -86,7 +82,7 @@ logger = logging.getLogger(name=__name__)
 
 
 def backtest(cfg: Config, data: MarketData) -> BacktestResult:
-    """ "Runs the backtest and returns the results."""
+    """Runs the backtest and returns the results."""
     logger.info("Running backtests...")
     back_data = back_run(data, cfg.backtest.window_size, cfg.simulation.horizon, cfg)
     print(back_data)
