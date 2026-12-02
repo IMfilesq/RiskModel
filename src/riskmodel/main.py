@@ -4,7 +4,12 @@ import hydra
 from omegaconf import OmegaConf
 from scipy.stats import binomtest
 
-from riskmodel.backtest import back_metrics, empirical_metrics
+from riskmodel.backtest import (
+    back_metrics,
+    empirical_metrics,
+    frtb_backtest,
+    frtb_metrics,
+)
 from riskmodel.config import Config
 from riskmodel.data.load import load_price_data
 from riskmodel.data.market_data import MarketData
@@ -51,6 +56,26 @@ def main(omega_cfg: Config):
             f"P-value with H0 that VaR is {cfg.risk_measure.var_level}: {t.pvalue}"
         )
         print(t.pvalue)
+
+    if cfg.backtest.run_frtb:
+        cfg.risk_measure.es_level = 0.99
+        cfg.risk_measure.var_level = 0.975
+        cfg.simulation.horizon = 1
+        cfg.plot.create_plots = False
+        logger.info("Running backtests in accordance with the FRTB standard..")
+        bm = frtb_backtest(MarketData(data), cfg)
+        print(bm)
+        logger.info("Evaluating FRTB backtest results...")
+        em = frtb_metrics(bm)
+
+        print(
+            f"VaR 97.5% — 250d rolling mean exceptions: {em.mean_exc_975} (expected: 6.25)"
+        )
+        print(
+            f"VaR 99%   — 250d rolling mean exceptions: {em.mean_exc_99} (expected: 2.50)"
+        )
+        print(f"Windows exceeding FRTB limit (97.5% > 30): {em.failed_windows_975}")
+        print(f"Windows exceeding FRTB limit (99% > 12):   {em.failed_windows_99}")
 
 
 if __name__ == "__main__":

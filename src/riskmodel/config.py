@@ -60,6 +60,7 @@ class PlotConfig:
 @dataclass()
 class BacktestConfig:
     run: bool = True
+    run_frtb: bool = False
 
 
 @dataclass()
