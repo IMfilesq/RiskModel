@@ -8,7 +8,11 @@ from matplotlib.figure import Figure
 
 from riskmodel.data.market_data import MarketData
 from riskmodel.models.returns import MixedPareto
-from riskmodel.schemas import SingleFigResult
+from riskmodel.schemas import FrtbPlots, SingleFigResult
+
+
+class NonFRTBvarException(Exception):
+    "Use 0.99 and 0.975 VaR levels for FRTB plot (set in config)"
 
 
 def _get_plot_path(subdir: str, ticker: str) -> Path:
@@ -273,37 +277,61 @@ def graphs(data: MarketData, dist: dict[str, MixedPareto]) -> dict[str, Figure]:
     return result
 
 
-def frtb_violations_plot(df: pd.DataFrame) -> None:
+def _build_single_frtb_plot(
+    x: range,
+    series: pd.Series,
+    title: str,
+    expected: float,
+    limit: float,
+    x_label: str | None = None,
+) -> Figure:
+    fig, ax = plt.subplots(figsize=(13, 4.5))
+    ax.plot(x, series, color="blue", label="250d rolling exceptions")
+    ax.axhline(expected, color="green", linestyle="--", label=f"Expected ({expected})")
+    ax.axhline(limit, color="red", linestyle="--", label=f"FRTB limit ({limit})")
+    ax.set_title(title)
+    ax.set_ylabel("Exceptions")
+    if x_label:
+        ax.set_xlabel(x_label)
+    ax.tick_params(axis="x", rotation=45)
+    ax.legend()
+    fig.tight_layout()
+    return fig
+
+
+def frtb_violations_plot(
+    rolling_violation: pd.DataFrame, window_size: int
+) -> FrtbPlots:
+    var_cols = rolling_violation.columns
+    if 0.99 not in var_cols or 0.975 not in var_cols:
+        raise NonFRTBvarException()
 
     base_path = Path(HydraConfig.get().runtime.output_dir)
     plots_dir = base_path / "plots"
-
     plots_dir.mkdir(parents=True, exist_ok=True)
 
-    x = range(1001, 1001 + len(df))
+    x = range(window_size + 1, window_size + 1 + len(rolling_violation))
 
-    fig, axes = plt.subplots(nrows=2, ncols=1, figsize=(13, 9), sharex=True)
-    fig.suptitle("FRTB Backtest", fontsize=14, fontweight="bold")
+    fig_0975 = _build_single_frtb_plot(
+        x=x,
+        series=rolling_violation[0.975],
+        title="VaR 97.5%",
+        expected=6.25,
+        limit=30,
+    )
+    fig_099 = _build_single_frtb_plot(
+        x=x,
+        series=rolling_violation[0.99],
+        title="VaR 99%",
+        expected=2.5,
+        limit=12,
+        x_label="Day",
+    )
 
-    ax = axes[0]
-    ax.plot(x, df["97.5_250d_sum"], color="blue", label="250d rolling exceptions")
-    ax.axhline(6.25, color="green", linestyle="--", label="Expected (6.25)")
-    ax.axhline(30, color="red", linestyle="--", label="FRTB limit (30)")
-    ax.set_title("VaR 97.5%")
-    ax.set_ylabel("Exceptions")
-    ax.legend()
+    fig_0975.savefig(plots_dir / "FRTB_results_0975.png")
+    fig_099.savefig(plots_dir / "FRTB_results_099.png")
 
-    ax = axes[1]
-    ax.plot(x, df["99_250d_sum"], color="blue", label="250d rolling exceptions")
-    ax.axhline(2.5, color="green", linestyle="--", label="Expected (2.5)")
-    ax.axhline(12, color="red", linestyle="--", label="FRTB limit (12)")
-    ax.set_title("VaR 99%")
-    ax.set_ylabel("Exceptions")
-    ax.tick_params(axis="x", rotation=45)
-    ax.set_xlabel("Day")
-    ax.legend()
+    plt.close(fig_0975)
+    plt.close(fig_099)
 
-    file_path = plots_dir / "FRTB_results.png"
-    fig.tight_layout()
-    fig.savefig(file_path)
-    plt.close(fig)
+    return FrtbPlots(plt099=fig_099, plt0975=fig_0975)

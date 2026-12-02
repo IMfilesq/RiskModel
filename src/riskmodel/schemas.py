@@ -22,20 +22,24 @@ class TrainTestSplit:
 
 
 @dataclass(frozen=True)
-class EmpiricalMetrics:
+class BackMetrics:
     """Stores the results of the empirical_metrics"""
 
-    var_violations: int
-    emp_es: float
+    var_violations: pd.DataFrame
+    rolling_violations: pd.DataFrame
+    emp_es: pd.DataFrame
+    var_pvals: pd.DataFrame
 
 
 @dataclass(frozen=True)
 class RiskMeasures:
     """Stores the results of risk measure calculations"""
 
-    var: float
-    es: float
-    es_quantile: float
+    var: tuple[float, ...]
+    es: tuple[float, ...]
+    es_quantile: tuple[float, ...]
+    es_level: tuple[float, ...]
+    var_level: tuple[float, ...]
 
 
 @dataclass(frozen=True)
@@ -88,3 +92,24 @@ class ModelResult:
     risk_measures: RiskMeasures
     garch: GarchResult
     test: TestResult
+
+
+@dataclass(frozen=True)
+class BackRunResult:
+    var: pd.DataFrame
+    es: pd.DataFrame
+    es_quantile: pd.DataFrame
+    actual: pd.Series
+
+
+@dataclass
+class FrtbPlots:
+    plt099: Figure
+    plt0975: Figure
+
+
+@dataclass
+class BacktestResult:
+    back_data: BackRunResult
+    back_metrics_result: BackMetrics
+    frtb_plots: FrtbPlots | None

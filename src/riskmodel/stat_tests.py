@@ -1,8 +1,10 @@
 import warnings
+from logging import getLogger
 
 import pandas as pd
 from arch.unitroot import PhillipsPerron
 from scipy import stats
+from scipy.stats import binomtest
 from statsmodels.stats.diagnostic import LMTestResult, acorr_ljungbox, het_arch
 from statsmodels.stats.stattools import jarque_bera
 from statsmodels.tools.sm_exceptions import InterpolationWarning
@@ -62,3 +64,28 @@ def normality_tests(data: MarketData) -> pd.DataFrame:
     index = ["JB_pval", "SW_pval", "skewness", "kurtosis"]
 
     return pd.DataFrame(store, index=index)
+
+
+logger = getLogger(__name__)
+
+
+def var_tests(var_violations: pd.DataFrame, n_runs: int) -> pd.DataFrame:
+    """Returns the pvalues of binom test, with H0 that the VaR violations suggest that our nominal VaR is correct"""
+    result = {}
+    for level in var_violations.columns:
+        print(var_violations[level])
+        if var_violations[level][0]:
+            result[level] = [
+                binomtest(
+                    var_violations[level][0],
+                    n=n_runs,
+                    p=1 - float(level),
+                    alternative="two-sided",
+                ).pvalue
+            ]
+        else:
+            logger.warning(
+                f"No VaR violations for level {level}, returning pvalue of 1.0"
+            )
+            result[level] = [1.0]
+    return pd.DataFrame(result)

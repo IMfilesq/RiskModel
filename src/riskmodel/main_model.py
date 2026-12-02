@@ -23,6 +23,7 @@ logger = getLogger(__name__)
 
 
 def main_model(cfg: Config, market_data: MarketData) -> ModelResult:
+    """Runs the whole garch-copula model on the data"""
     logger.info("Transforming to log returns")
     market_data.df = log_returns(market_data.df)
 
@@ -88,7 +89,7 @@ def main_model(cfg: Config, market_data: MarketData) -> ModelResult:
     )
     dist_models = mixed(garch_resid)
 
-    if cfg.plot.create_plots:
+    if cfg.plot.create:
         logger.info("Creating stacked graphs for GARCH standarized residuals")
         stacked_figs = graphs(garch_resid, dist_models)
 

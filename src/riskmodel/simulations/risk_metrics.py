@@ -8,8 +8,8 @@ def metrics(
     data: np.ndarray,
     scaling_factors: tuple,
     weights: tuple,
-    ES_level: float,
-    VaR_level: float,
+    es_level: tuple[float, ...],
+    var_level: tuple[float, ...],
 ) -> RiskMeasures:
 
     data = unscale(data, scaling_factors)
@@ -17,9 +17,10 @@ def metrics(
     data = weighting(data, weights)
     data = np.sum(data, 1)
 
-    var = np.percentile(data, 100 * (1 - VaR_level))
+    var = tuple(np.percentile(data, 100 * (1 - np.array(var_level))))
+    es_quantile = tuple(np.percentile(data, 100 * (1 - np.array(es_level))))
+    es = tuple(np.mean(data[data <= q]) for q in es_quantile)
 
-    es_quantile = np.percentile(data, 100 * (1 - ES_level))
-    es = np.mean(data[data <= es_quantile])
-
-    return RiskMeasures(var=var, es=es, es_quantile=es_quantile)
+    return RiskMeasures(
+        var=var, es=es, es_quantile=es_quantile, es_level=es_level, var_level=var_level
+    )

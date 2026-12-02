@@ -1,0 +1,147 @@
+{
+  "cells": [
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "---\n",
+        "title: \"Model Ryzyka Rynkowego w Standardzie FRTB\"\n",
+        "date: \"10.12.2026\"\n",
+        "author: \"Igor Misterowicz, Filip Michewicz\"\n",
+        "lang: pl\n",
+        "fig-align: center\n",
+        "echo: false\n",
+        "bibliography: references.bib\n",
+        "csl: ieee.csl\n",
+        "link-citations: true\n",
+        "format:\n",
+        "  pdf:\n",
+        "    fig-format: pdf\n",
+        "    fontsize: 12pt\n",
+        "    tbl-cap-location: top\n",
+        "    fig-cap-location: bottom\n",
+        "    documentclass: scrartcl\n",
+        "    header-includes:\n",
+        "      - \\setkomafont{disposition}{\\normalcolor\\bfseries\\rmfamily}\n",
+        "      - \\usepackage{setspace}\n",
+        "      - \\onehalfspacing\n",
+        "    toc: true\n",
+        "    toc-depth: 3\n",
+        "    number-sections: true\n",
+        "    colorlinks: false\n",
+        "    papersize: a4\n",
+        "    geometry:\n",
+        "      - top=25mm\n",
+        "      - bottom=25mm\n",
+        "      - left=25mm\n",
+        "      - right=25mm\n",
+        "---"
+      ],
+      "id": "bbd9ccea"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "import pickle\n",
+        "from pathlib import Path\n",
+        "from riskmodel.schemas import BacktestResult, ModelResult\n",
+        "from great_tables import GT\n",
+        "\n",
+        "pickle_path = Path(\"/home/igorm/quant_projects/RiskModel/outputs/2026-11-29/20-11-26/backtest_result.pkl\")\n",
+        "with pickle_path.open(\"rb\") as f:\n",
+        "    backtest_result : BacktestResult = pickle.load(f)\n",
+        "\n",
+        "pickle_path = Path(\"/home/igorm/quant_projects/RiskModel/outputs/2026-11-30/17-57-46/model_result.pkl\")\n",
+        "with pickle_path.open(\"rb\") as f:\n",
+        "    model_result : ModelResult = pickle.load(f)"
+      ],
+      "id": "f5b2c854",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "# Wzór na E\n",
+        "\n",
+        "Wzór: $E = mc^2$\n",
+        "\n",
+        "## Wykres\n",
+        "\n",
+        "Przykładowy model reszt przedstawiono na  [-@fig-btcfig]."
+      ],
+      "id": "db8d341f"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "#| label: btcfig\n",
+        "#| fig-cap: Model reszt Bitcoina.\n",
+        "model_result.fig.multi[\"BTCUSD\"]"
+      ],
+      "id": "btcfig",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "# Tabela"
+      ],
+      "id": "e0b4e06d"
+    },
+    {
+      "cell_type": "code",
+      "metadata": {},
+      "source": [
+        "#| label: tbl-actab\n",
+        "#| tbl-cap: P-wartości testów LB na resztach z GARCH\n",
+        "\n",
+        "df_lb = model_result.test.post_vol_autocorr.reset_index(names=\"Test\")\n",
+        "\n",
+        "(\n",
+        "    GT(df_lb)\n",
+        "    .fmt_number(columns=model_result.test.post_vol_autocorr.columns.tolist(),decimals=4)\n",
+        ")"
+      ],
+      "id": "tbl-actab",
+      "execution_count": null,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "metadata": {},
+      "source": [
+        "P-wartości testów LB znajdują się w tabeli @tbl-actab.\n",
+        "\n",
+        "## Test odwołania\n",
+        "\n",
+        "Książka na której oparto większość metodologii to @mcneil2015qrm.\n",
+        "\n",
+        "\n",
+        "\n",
+        "\n",
+        "\n",
+        "\n",
+        "\n",
+        "\n",
+        "# Literatura"
+      ],
+      "id": "700e22c1"
+    }
+  ],
+  "metadata": {
+    "kernelspec": {
+      "name": "python3",
+      "language": "python",
+      "display_name": "Python 3 (ipykernel)",
+      "path": "/home/igorm/quant_projects/RiskModel/.venv/share/jupyter/kernels/python3"
+    }
+  },
+  "nbformat": 4,
+  "nbformat_minor": 5
+}

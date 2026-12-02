@@ -54,19 +54,19 @@ class SimulationConfig:
 
 @dataclass()
 class PlotConfig:
-    create_plots: bool = True
+    create: bool = True
 
 
 @dataclass()
 class BacktestConfig:
-    run: bool = True
-    run_frtb: bool = False
+    window_size: int = 1000
+    viol_window: int = 250
 
 
 @dataclass()
 class RisMeasureConfig:
-    es_level: float = 0.975
-    var_level: float = 0.975
+    es_level: tuple[float, ...] = (0.975, 0.99)
+    var_level: tuple[float, ...] = (0.975, 0.99)
 
 
 @dataclass()
