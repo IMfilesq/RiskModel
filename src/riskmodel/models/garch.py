@@ -15,7 +15,7 @@ class MissingParams(Exception):
 
 
 def garch(
-    data: MarketData, order: tuple[tuple[int, int, int], ...], dist: str
+    data: MarketData, order: tuple[tuple[int, int, int, int], ...], dist: str
 ) -> dict[str, ARCHModelResult]:
     """Fits univariate GARCH models to each column of the MarketData.df"""
 
@@ -35,10 +35,18 @@ def garch(
 
     result = {}
     for i, ticker in enumerate(data.df.columns):
-        p, o, q = order[i]
+        p, o, q, lags = order[i]
         logger.info(f"Fitting GARCH({p}, {o}, {q}) model to {ticker}")
         result[ticker] = arch_model(
-            data.df[ticker], p=p, o=o, q=q, dist=dist, rescale=True
+            data.df[ticker],
+            vol="GARCH",
+            p=p,
+            o=o,
+            q=q,
+            mean="AR",
+            lags=lags,
+            dist=dist,
+            rescale=True,
         ).fit(disp="off")
     return result
 
@@ -109,7 +117,8 @@ def get_params(garch_models: dict[str, ARCHModelResult]) -> pd.DataFrame:
 def get_std_residuals(garch_models: dict[str, ARCHModelResult]) -> MarketData:
     """Gets coefficients of fitted GARCH models"""
     resid_dct = {ticker: model.std_resid for ticker, model in garch_models.items()}
-    return MarketData(pd.DataFrame(resid_dct))
+    resid_dct = pd.DataFrame(resid_dct).dropna()
+    return MarketData(resid_dct)
 
 
 def get_scaling(garch_models: dict[str, ARCHModelResult]) -> dict[str, float]:

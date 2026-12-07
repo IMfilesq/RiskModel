@@ -8,13 +8,13 @@ from hydra.core.config_store import ConfigStore
 @dataclass
 class GARCHConfig:
     order: Any = (
-        (1, 0, 1),
-        (1, 0, 1),
-        (1, 0, 1),
-        (1, 0, 1),
-        (1, 0, 1),
-        (1, 0, 1),
-        (1, 0, 1),
+        (1, 0, 1, 1),
+        (1, 0, 1, 0),
+        (1, 0, 1, 0),
+        (1, 0, 1, 0),
+        (1, 0, 1, 1),
+        (1, 0, 1, 1),
+        (1, 0, 1, 0),
     )
     aic_garch: bool = False
     dist: str = "normal"
@@ -54,13 +54,13 @@ class SimulationConfig:
 
 @dataclass()
 class PlotConfig:
-    create: bool = True
+    create: bool = False
 
 
 @dataclass()
 class BacktestConfig:
-    window_size: int = 1000
-    viol_window: int = 250
+    run: bool = False
+    run_frtb: bool = False
 
 
 @dataclass()

@@ -27,16 +27,14 @@ def main_model(cfg: Config, market_data: MarketData) -> ModelResult:
     logger.info("Transforming to log returns")
     market_data.df = log_returns(market_data.df)
 
+    weights_map = dict(zip(market_data.df.columns, cfg.data.weights))
+
     logger.info("Performing stationarity tests")
     logger.warning(
         "KPSS pvalues might be actually higher due to silenced warning in the test module"
     )
     statio_pvals = statio_tests(market_data.df)
     print(statio_pvals)
-
-    logger.info("Performing LB autocorrelation tests")
-    ac_pvals = multi_ac_tests(market_data.df, cfg.test.lb_max_lag)
-    print(ac_pvals)
 
     logger.info("Performing heteroscedasticy tests")
     pre_vol_arch = het_test(market_data.df)
@@ -84,6 +82,10 @@ def main_model(cfg: Config, market_data: MarketData) -> ModelResult:
     normality_pvals = normality_tests(garch_resid)
     print(normality_pvals)
 
+    logger.info("Testing autocorrelation on standarized GARCH residuals")
+    ac_pvals = multi_ac_tests(garch_resid.df, cfg.test.lb_max_lag)
+    print(ac_pvals)
+
     logger.info(
         "Fitting semi-parametric distribution with Pareto tails and a histogram-based body to data"
     )
@@ -119,10 +121,11 @@ def main_model(cfg: Config, market_data: MarketData) -> ModelResult:
     unscaling_factors = tuple(
         scaling_factors[ticker] for ticker in garch_resid.df.columns
     )
+    weights = tuple(weights_map[ticker] for ticker in garch_resid.df.columns)
     risk_measures = metrics(
         simulated_data,
         unscaling_factors,
-        cfg.data.weights,
+        weights,
         cfg.risk_measure.es_level,
         cfg.risk_measure.var_level,
     )
