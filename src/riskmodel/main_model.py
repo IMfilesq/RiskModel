@@ -36,6 +36,10 @@ def main_model(cfg: Config, market_data: MarketData) -> ModelResult:
     statio_pvals = statio_tests(market_data.df)
     print(statio_pvals)
 
+    logger.info("Testing autocorrelation on log returns")
+    ac_pvals = multi_ac_tests(market_data.df, cfg.test.lb_max_lag)
+    print(ac_pvals)
+
     logger.info("Performing heteroscedasticy tests")
     pre_vol_arch = het_test(market_data.df)
     print(pre_vol_arch)
@@ -81,10 +85,6 @@ def main_model(cfg: Config, market_data: MarketData) -> ModelResult:
     logger.info("Testing normality on standarized GARCH residuals")
     normality_pvals = normality_tests(garch_resid)
     print(normality_pvals)
-
-    logger.info("Testing autocorrelation on standarized GARCH residuals")
-    ac_pvals = multi_ac_tests(garch_resid.df, cfg.test.lb_max_lag)
-    print(ac_pvals)
 
     logger.info(
         "Fitting semi-parametric distribution with Pareto tails and a histogram-based body to data"

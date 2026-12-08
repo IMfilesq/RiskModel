@@ -36,7 +36,7 @@ def garch(
     result = {}
     for i, ticker in enumerate(data.df.columns):
         p, o, q, lags = order[i]
-        logger.info(f"Fitting GARCH({p}, {o}, {q}) model to {ticker}")
+        logger.info(f"Fitting GARCH({p}, {o}, {q}, {lags}) model to {ticker}")
         result[ticker] = arch_model(
             data.df[ticker],
             vol="GARCH",

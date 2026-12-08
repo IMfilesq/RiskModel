@@ -34,9 +34,9 @@ def run_main_model(omega_cfg: Config):
     data = load_price_data(cfg.data.file_path)
 
     logger.info(
-        f"Running the main model on the {cfg.data.window_size} most recent days"
+        f"Running the main model on the {cfg.data.window_size} first days of data"
     )
-    model_result = main_model(cfg, MarketData(data[-cfg.data.window_size :]))
+    model_result = main_model(cfg, MarketData(data[: cfg.data.window_size]))
     print(model_result)
 
     logger.info("Saving model result in pkl file")
