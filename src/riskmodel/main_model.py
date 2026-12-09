@@ -1,7 +1,7 @@
 from logging import getLogger
 
 from riskmodel.config import Config
-from riskmodel.data.copula import _copula
+from riskmodel.data.copula import _copula, get_copula_summary
 from riskmodel.data.market_data import MarketData
 from riskmodel.data.transforms import log_returns
 from riskmodel.models.garch import (
@@ -12,9 +12,15 @@ from riskmodel.models.garch import (
     get_scaling,
     get_std_residuals,
 )
-from riskmodel.models.returns import mixed
+from riskmodel.models.returns import get_dist_params, mixed
 from riskmodel.plot import graphs, graphs_single
-from riskmodel.schemas import FigResult, GarchResult, ModelResult, TestResult
+from riskmodel.schemas import (
+    CopulaResult,
+    FigResult,
+    GarchResult,
+    ModelResult,
+    TestResult,
+)
 from riskmodel.simulations.risk_metrics import metrics
 from riskmodel.simulations.simulation import simulation_garch
 from riskmodel.stat_tests import het_test, multi_ac_tests, normality_tests, statio_tests
@@ -90,6 +96,7 @@ def main_model(cfg: Config, market_data: MarketData) -> ModelResult:
         "Fitting semi-parametric distribution with Pareto tails and a histogram-based body to data"
     )
     dist_models = mixed(garch_resid)
+    dist_params = get_dist_params(dist_models)
 
     if cfg.plot.create:
         logger.info("Creating stacked graphs for GARCH standarized residuals")
@@ -105,7 +112,6 @@ def main_model(cfg: Config, market_data: MarketData) -> ModelResult:
     logger.info("Setting up and fitting the Vine Copula (Student-t)")
     copula = _copula(garch_resid, dist_models)
     print(copula)
-    print(copula.order)
 
     logger.info("Starting Monte Carlo simulations for 10-day VaR and ES")
     simulated_data = simulation_garch(
@@ -139,6 +145,13 @@ def main_model(cfg: Config, market_data: MarketData) -> ModelResult:
         fig=fig,
         risk_measures=risk_measures,
         garch=GarchResult(garch_pvals, garch_params),
+        dist=dist_params,
+        copula=CopulaResult(
+            get_copula_summary(copula, list(garch_resid.df.columns)),
+            copula.trunc_lvl,
+            copula.loglik(),
+            copula.mbicv(),
+        ),
         test=TestResult(
             pre_vol_arch=pre_vol_arch,
             pre_vol_statio=statio_pvals,

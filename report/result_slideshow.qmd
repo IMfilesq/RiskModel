@@ -1,0 +1,221 @@
+---
+title: "Model Ryzyka Rynkowego w Standardzie FRTB"
+subtitle: "Prezentacja wyników"
+date: "10.12.2026"
+author: "Igor Misterowicz, Filip Michewicz"
+lang: pl
+echo: false
+bibliography: references.bib
+csl: ieee.csl
+link-citations: true
+format:
+  beamer:
+    theme: default
+    colortheme: dove
+    fonttheme: serif
+    aspectratio: 169
+    navigation: horizontal
+    section-titles: true
+    toc: true
+    fig-align: center
+    header-includes:
+      - \setbeamersize{text margin left=1cm,text margin right=1cm}
+---
+
+```{python}
+import pickle
+import pandas as pd
+from pathlib import Path
+from riskmodel.schemas import BacktestResult, ModelResult
+from great_tables import GT, md
+
+#pickle_path = Path("/home/igorm/quant_projects/RiskModel/outputs/2026-11-29/20-11-26/backtest_result.pkl")
+#with pickle_path.open("rb") as f:
+#    backtest_result : BacktestResult = pickle.load(f)
+
+# QUARTO_PYTHON=".venv/Scripts/python.exe" uv run quarto render report/result_slideshow.qmd --to beamer
+pickle_path = Path(r"C:\Users\fmich\Desktop\RiskModel\outputs\2026-12-09\20-32-36\model_result.pkl")
+with pickle_path.open("rb") as f:
+    model_result : ModelResult = pickle.load(f)
+
+pickle_path = Path(r"C:\Users\fmich\Desktop\RiskModel\outputs\2026-12-09\20-56-58\model_result.pkl")
+with pickle_path.open("rb") as f:
+    model_lastdays_result : ModelResult = pickle.load(f)
+```
+
+# Modelowany zakres
+
+# Własności zwrotów logarytmicznych
+
+# Testy statystyczne
+
+# Istotność statystyczna parametrów modelu GARCH(1,1)
+
+```{python}
+#| label: garch_pvals
+#| output: asis
+
+garch_labels = {
+  "Const": r"$\mu$",
+  "omega": r"$\omega$",
+  "alpha[1]": r"$\alpha$",
+  "beta[1]": r"$\beta$",
+  "alpha[1] + beta[1]": r"$\alpha+\beta$",
+}
+
+df_gpv = model_result.garch.pvals.rename(index=garch_labels)
+df_gpv.index.name = "Parametr"
+
+print(
+  df_gpv.to_latex(
+    escape=False,
+    float_format="%.4f",
+    caption="Wartości p-value parametrów modelu GARCH(1,1)",
+    label="tbl-garch_pvals"
+  )
+)
+```
+
+# Estymacja parametrów modelu GARCH(1,1)
+
+```{python}
+#| label: garch_est
+#| output: asis
+
+df_gpar = model_result.garch.coefs.rename(index=garch_labels)
+df_gpar.index.name = "Parametr"
+
+print(
+  df_gpar.to_latex(
+    escape=False,
+    float_format="%.4f",
+    caption="Oszacowania parametrów modeli GARCH(1,1)",
+    label="tbl-garch_params"
+  )
+)
+```
+
+# Własności standaryzowanych reszt
+
+# Testy statystyczne
+
+# Rozkłady ogonowe standaryzowanych reszt
+
+```{python}
+#| label: dist_params
+#| output: asis
+
+dist_labels = {
+  "q_l": r"$q_l$",
+  "q_u": r"$q_u$",
+  "v_l": r"$v_l$",
+  "v_u": r"$v_u$",
+  "c_l": r"$\xi_l$",
+  "scale_l": r"$\sigma_l$",
+  "c_u": r"$\xi_u$",
+  "scale_u": r"$\sigma_u$"
+}
+
+df_dpar = model_result.dist.params.rename(index=dist_labels)
+df_dpar.index.name = "Parametr"
+
+print(
+  df_dpar.to_latex(
+    escape=False,
+    float_format="%.4f",
+    caption="Estymowane progi i parametry uogólnionego rozkładu Pareto",
+    label="tbl-dist_params"
+  )
+)
+```
+
+Wiersze $q_l$ oraz $q_u$ mają te same wartości ponieważ progi ogonów są z góry ustalone na $5\%$.
+
+# R-Vine copula
+
+```{python}
+#| label: copula
+#| output: asis
+
+col_labels = {
+    "tree": "Drzewo",
+    "edge": "Krawędź",
+    "tickers": "Aktywa",
+    "conditioning": "Warunki",
+    "family": "Rodzina",
+    "rotation": "Rotacja",
+    "tau": r"$\tau$",
+    "param_1": r"$\theta_1$",
+    "param_2": r"$\theta_2$",
+    "bic": "BIC",
+}
+
+df_cop = model_result.copula.summary
+
+for col in ["tau", "param_1", "param_2", "bic"]:
+    df_cop[col] = df_cop[col].map(lambda x: f"{x:.4f}" if pd.notna(x) else "-")
+df_cop["conditioning"] = df_cop["conditioning"].fillna("-")
+df_cop = df_cop.rename(columns=col_labels)
+
+latex_str = df_cop.to_latex(
+    index=False,
+    escape=False,
+    caption="Parametry copul w estymowanej strukturze R-Vine",
+    label="tbl-copula",
+)
+
+latex_str = latex_str.replace(
+    r"\begin{tabular}",
+    r"\scriptsize\setlength{\tabcolsep}{3.5pt}\renewcommand{\arraystretch}{0.88}\begin{tabular}",
+)
+
+print(latex_str, "\n")
+
+print(
+    rf"\vspace{{1cm}}\centering\footnotesize "
+    rf"\textbf{{Poziom obcięcia:}} {model_result.copula.trunc_lvl} \quad | \quad "
+    rf"\textbf{{Log-Likelihood:}} {model_result.copula.loglik:.2f} \quad | \quad "
+    rf"\textbf{{mBICv:}} {model_result.copula.mbicv:.2f}"
+)
+```
+
+# Wykres estymowanej struktury R-Vine
+
+OBRAZEK DO DODANIA, zrobię to potem, w razie czego do usunięcia
+
+# Prognoza na ostatnim okienku
+
+```{python}
+#| label: forecast
+#| output: asis
+
+rm = model_lastdays_result.risk_measures
+rows = []
+
+for v_lvl, v_val, e_val in zip(rm.var_level, rm.var, rm.es):
+    rows.append(
+      {
+        "Poziom ufności": rf"{v_lvl * 100:g}\%",
+        r"$\text{VaR}$": rf"{v_val * 100:.2f}\%",
+        r"$\text{ES}$": rf"{e_val * 100:.2f}\%",
+      }
+        )
+
+df_risk = pd.DataFrame(rows)
+
+print(
+    df_risk.to_latex(
+        index=False,
+        escape=False,
+        caption="Prognozowane miary ryzyka portfela (VaR oraz ES)",
+        label="tbl-risk-forecast",
+    )
+)
+
+print(
+    rf"\vspace{{1cm}}\centering\footnotesize"
+    rf"\textbf{{Rzeczywista strata}}: DO WYLICZENIA"
+)
+```
+
+# Backtesty

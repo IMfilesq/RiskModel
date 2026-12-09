@@ -54,7 +54,7 @@ class SimulationConfig:
 
 @dataclass()
 class PlotConfig:
-    create: bool = False
+    create: bool = True
 
 
 @dataclass()
