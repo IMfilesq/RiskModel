@@ -1,7 +1,9 @@
 import numpy as np
+from pandas import DataFrame
 from scipy.stats import genpareto, jf_skew_t
 
 from riskmodel.data.market_data import MarketData
+from riskmodel.schemas import DistResult
 
 
 class MixedPareto:
@@ -180,15 +182,25 @@ class SkewT:
         return np.vectorize(self._ppf_single)(np.asarray(p))
 
 
-def skew_t(data: MarketData) -> dict[str, tuple[float, ...]]:
-    result = {}
-    for ticker in data.df.columns:
-        result[ticker] = jf_skew_t.fit(data.df[ticker])
-    return result
-
-
 def mixed(data: MarketData) -> dict[str, MixedPareto]:
     result = {}
     for ticker in data.df.columns:
         result[ticker] = MixedPareto(data.df[ticker])
     return result
+
+
+def get_dist_params(models: dict[str, MixedPareto]) -> DistResult:
+    data = {
+        ticker: {
+            "q_l": model.q_l,
+            "q_u": model.q_u,
+            "v_l": model.v_l,
+            "v_u": model.v_u,
+            "c_l": model.c_l,
+            "scale_l": model.scale_l,
+            "c_u": model.c_u,
+            "scale_u": model.scale_u,
+        }
+        for ticker, model in models.items()
+    }
+    return DistResult(params=DataFrame(data))

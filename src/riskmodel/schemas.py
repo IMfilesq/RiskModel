@@ -70,6 +70,13 @@ class GarchResult:
 
 
 @dataclass(frozen=True)
+class DistResult:
+    """Stores fitted MixedPareto parameters"""
+
+    params: pd.DataFrame
+
+
+@dataclass(frozen=True)
 class SingleFigResult:
     hist: dict[str, Figure]
     quantile: dict[str, Figure]
@@ -84,6 +91,16 @@ class FigResult:
 
 
 @dataclass(frozen=True)
+class CopulaResult:
+    """Stores fitted R-vine copula tree sctructure and parameters"""
+
+    summary: pd.DataFrame
+    trunc_lvl: int
+    loglik: float
+    mbicv: float
+
+
+@dataclass(frozen=True)
 class ModelResult:
     """Stores all the data from a riskmodel run"""
 
@@ -91,6 +108,8 @@ class ModelResult:
     fig: FigResult | None
     risk_measures: RiskMeasures
     garch: GarchResult
+    dist: DistResult
+    copula: CopulaResult
     test: TestResult
 
 
