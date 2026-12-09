@@ -1,0 +1,181 @@
+---
+title: "Model Ryzyka Rynkowego w Standardzie FRTB"
+subtitle: "Prezentacja wyników"
+date: "10.12.2026"
+date-format: "DD.MM.YYYY"
+author: "Igor Misterowicz, Filip Michewicz"
+lang: pl
+echo: false
+bibliography: references.bib
+csl: ieee.csl
+link-citations: true
+format:
+  beamer:
+    theme: Madrid
+    #colortheme: dove
+    fonttheme: serif
+    aspectratio: 169
+    navigation: horizontal
+    section-titles: true
+    toc: false
+    fig-align: center
+    header-includes:
+      - \setbeamersize{text margin left=1cm,text margin right=1cm}
+      - \setbeamertemplate{navigation symbols}{}
+      - \setbeamertemplate{footline}[frame number]
+---
+
+```{python}
+import pickle
+from pathlib import Path
+from great_tables import GT
+from riskmodel.schemas import BacktestResult, ModelResult
+
+pickle_path = Path("/home/igorm/quant_projects/RiskModel/outputs/slideshow/backtest/backtest_result.pkl")
+with pickle_path.open("rb") as f:
+    backtest_result: BacktestResult = pickle.load(f)
+
+pickle_path = Path("/home/igorm/quant_projects/RiskModel/outputs/slideshow/first_window/model_result.pkl")
+with pickle_path.open("rb") as f:
+    model_result: ModelResult = pickle.load(f)
+
+pickle_path = Path("/home/igorm/quant_projects/RiskModel/outputs/slideshow/last_window/model_result.pkl")
+with pickle_path.open("rb") as f:
+    forecast_result: ModelResult = pickle.load(f)
+```
+
+# Modelowany zakres
+
+- Metodologia i postacie modeli były dobierane do danych z zakresu 19.07.2010 - 16.07.2014. (1000 notowań dziennych)
+- Backtesty były przeprowadzane na danych z zakresu 19.07.2010 - 09.11.2026.
+- Jako ciekawostkę wyznaczamy miary ryzyka na dni następujące po 09.11.2026
+
+# Własności zwrotów logarytmicznych
+
+- Wszystkie aktywa były stacjonarne
+- Autokorelacja raz występuje raz nie, czasem pojawia się dopiero w wyższych rzędach. Większość tych efektów zniknie po przejściu na standaryzowane reszty z GARCH (nawet bez efektów AR).
+- Wszystkie aktywa wykazują silne efekty heteroskedastyczności
+
+# Testy autokorelacji i stacjonarności
+
+```{python}
+#| tbl-cap: "P-wartości testów stacjonarności KPSS, PP i ADF"
+
+df_lb = model_result.test.pre_vol_statio.reset_index(names="Test")
+(
+    GT(df_lb)
+    .fmt_number(columns=model_result.test.pre_vol_statio.columns.tolist(), decimals=4)
+)
+```
+
+```{python}
+#| tbl-cap: "P-wartości testów autokorelacji Ljunga-Boxa"
+
+df_lb = model_result.test.pre_vol_autocorr.reset_index(names="Test")
+(
+    GT(df_lb)
+    .fmt_number(columns=model_result.test.pre_vol_autocorr.columns.tolist(), decimals=4)
+)
+```
+
+# Testy efektów ARCH
+
+```{python}
+#| tbl-cap: "P-wartości testów efektów ARCH Engle'a"
+
+df_lb = model_result.test.pre_vol_arch.reset_index(names="Test")
+(
+    GT(df_lb)
+    .fmt_number(columns=model_result.test.pre_vol_arch.columns.tolist(), decimals=4)
+)
+```
+
+# Model GARCH
+
+# Własności standaryzowanych reszt z GARCH
+
+- Reszty pozostają stacjonarne
+- Efekty korelacji zostały jedynie dla Bitcoina i obligacji długoterminowych.
+- Efekty heteroskedastyczności zostały całkowicie wyeliminowane.
+- Reszty nie mają rozkładu normalnego, są asymetryczne, często mają ciężkie ogony.
+
+# Testy stacjonarności i autokorelacji standaryzowanych reszt
+
+```{python}
+#| tbl-cap: "P-wartości testów stacjonarności KPSS, PP i ADF"
+
+df_lb = model_result.test.post_vol_statio.reset_index(names="Test")
+(
+    GT(df_lb)
+    .fmt_number(columns=model_result.test.post_vol_statio.columns.tolist(), decimals=4)
+)
+```
+
+```{python}
+#| tbl-cap: "P-wartości testów autokorelacji Ljunga-Boxa"
+
+df_lb = model_result.test.post_vol_autocorr.reset_index(names="Test")
+(
+    GT(df_lb)
+    .fmt_number(columns=model_result.test.post_vol_autocorr.columns.tolist(), decimals=4)
+)
+```
+
+
+# Testy ARCH i normalność standaryzowanych reszt
+
+```{python}
+#| tbl-cap: "P-wartości testów efektów ARCH Engle'a"
+
+df_lb = model_result.test.post_vol_arch.reset_index(names="Test")
+(
+    GT(df_lb)
+    .fmt_number(columns=model_result.test.post_vol_arch.columns.tolist(), decimals=4)
+)
+```
+
+```{python}
+#| tbl-cap: "P-wartości testów normalności Jarque-Bera i Shapiro-Wilka oraz próbkowe skośność i kurtoza"
+
+df_lb = model_result.test.normality.reset_index(names="Test")
+(
+    GT(df_lb)
+    .fmt_number(columns=model_result.test.normality.columns.tolist(), decimals=4)
+)
+```
+
+# Jednowymiarowe rozkłady reszt
+
+# Dopasowane Kopuły
+
+# Prognoza na ostatnich danych
+
+# Backtesty w oknie kroczącym
+
+```{python}
+#| fig-cap: "Przekroczenia VaR99 w 250-dniowym oknie kroczącym"
+
+backtest_result.frtb_plots.plt099
+```
+
+# Testy na poziom VaR
+
+- Zakładając poprawność wyznaczonego przez model $VaR_{1-\alpha}$, przekroczenia tych poziomów mają rozkład $\mathrm{Bin}(n,\alpha)$, gdzie $n$ to liczba testowanych dni.
+- Dzięki temu testem $H_0: p = \alpha$ vs $H_1: p \neq \alpha$, gdzie $p$ to rzeczywiste prawdopodobieństwo przekroczenia poziomu $VaR_{1-\alpha}$, możemy sprawdzić czy model jest niepoprawny.
+- W naszym przypadku, dla dwóch najważniejszych poziomów $\alpha$ taka $H_0$ nie została odrzucona.
+```{python}
+#| tbl-cap: "P-wartości testów zgodności poziomów VaR"
+df = (
+    backtest_result.back_metrics_result.var_pvals
+    .reset_index(drop=True)
+    .copy()
+)
+df.columns = ["0.975", "0.99"]
+df["VaR"] = "pval"
+df = df[["VaR", "0.975", "0.99"]]
+
+(
+    GT(df)
+    .fmt_number(columns=["0.975", "0.99"], decimals=4)
+)
+```

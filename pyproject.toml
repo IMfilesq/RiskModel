@@ -25,6 +25,8 @@ dependencies = [
     "yfinance>=1.7.0",
     "numba==0.68.1",
     "great-tables>=1.2.0",
+    "jupyter>=1.1.1",
+    "ipykernel>=7.4.0",
 ]
 
 [project.scripts]
