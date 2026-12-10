@@ -1,7 +1,7 @@
 ---
 title: "Model Ryzyka Rynkowego w Standardzie FRTB"
 subtitle: "Prezentacja wyników"
-date: "10.12.2026"
+date: "2026-12-10"
 date-format: "DD.MM.YYYY"
 author: "Igor Misterowicz, Filip Michewicz"
 lang: pl
@@ -31,35 +31,37 @@ from pathlib import Path
 from great_tables import GT
 from riskmodel.schemas import BacktestResult, ModelResult
 import pandas as pd
-pickle_path = Path("/home/igorm/quant_projects/RiskModel/outputs/slideshow/backtest/backtest_result.pkl")
+
+pickle_path = Path(r"Data\backtest_result.pkl")
 with pickle_path.open("rb") as f:
     backtest_result: BacktestResult = pickle.load(f)
 
-pickle_path = Path("/home/igorm/quant_projects/RiskModel/outputs/slideshow/first_window/model_result.pkl")
+pickle_path = Path(r"Data\First window\model_result.pkl")
 with pickle_path.open("rb") as f:
     model_result: ModelResult = pickle.load(f)
 
-pickle_path = Path("/home/igorm/quant_projects/RiskModel/outputs/slideshow/last_window/model_result.pkl")
+pickle_path = Path(r"Data\Last window\model_result.pkl")
 with pickle_path.open("rb") as f:
     model_lastdays_result: ModelResult = pickle.load(f)
 ```
 
 # Modelowany zakres
 
-- Metodologia i postacie modeli były dobierane do danych z zakresu 19.07.2010 - 16.07.2014. (1000 notowań dziennych)
+- Metodologia i postacie modeli były dobierane do danych z zakresu \newline 19.07.2010 - 16.07.2014. (1000 notowań dziennych)
 - Backtesty były przeprowadzane na danych z zakresu 19.07.2010 - 09.11.2026.
-- Jako ciekawostkę wyznaczamy miary ryzyka na dni następujące po 09.11.2026
+- Jako ciekawostkę wyznaczamy miary ryzyka w horyzoncie 10-dniowym po 09.11.2026 (do 23.11.2026)
+- Analizowany portfel ma równomierne wagi $\left(w_i=1/7\right)$
 
 # Własności zwrotów logarytmicznych
 
 - Wszystkie aktywa były stacjonarne
-- Autokorelacja raz występuje raz nie, czasem pojawia się dopiero w wyższych rzędach. Większość tych efektów zniknie po przejściu na standaryzowane reszty z GARCH (nawet bez efektów AR).
+- Autokorelacja raz występuje, a raz nie, czasem pojawia się dopiero w wyższych rzędach. Większość tych efektów zniknie po przejściu na standaryzowane reszty z GARCH (nawet bez efektów AR)
 - Wszystkie aktywa wykazują silne efekty heteroskedastyczności
 
 # Testy autokorelacji i stacjonarności
 
 ```{python}
-#| tbl-cap: "P-wartości testów stacjonarności KPSS, PP i ADF"
+#| tbl-cap: "$p$-wartości testów stacjonarności KPSS, PP i ADF"
 
 df_lb = model_result.test.pre_vol_statio.reset_index(names="Test")
 (
@@ -69,7 +71,7 @@ df_lb = model_result.test.pre_vol_statio.reset_index(names="Test")
 ```
 
 ```{python}
-#| tbl-cap: "P-wartości testów autokorelacji Ljunga-Boxa"
+#| tbl-cap: "$p$-wartości testów autokorelacji Ljunga-Boxa"
 
 df_lb = model_result.test.pre_vol_autocorr.reset_index(names="Test")
 (
@@ -81,7 +83,7 @@ df_lb = model_result.test.pre_vol_autocorr.reset_index(names="Test")
 # Testy efektów ARCH
 
 ```{python}
-#| tbl-cap: "P-wartości testów efektów ARCH Engle'a"
+#| tbl-cap: "$p$-wartości testów efektów ARCH Engle'a"
 
 df_lb = model_result.test.pre_vol_arch.reset_index(names="Test")
 (
@@ -111,7 +113,7 @@ print(
   df_gpv.to_latex(
     escape=False,
     float_format="%.4f",
-    caption="Wartości p-value parametrów modelu GARCH(1,1)",
+    caption="$p$-wartości parametrów modeli GARCH(1,1)",
     label="tbl-garch_pvals"
   )
 )
@@ -139,14 +141,14 @@ print(
 # Własności standaryzowanych reszt z GARCH
 
 - Reszty pozostają stacjonarne
-- Efekty korelacji zostały jedynie dla Bitcoina i obligacji długoterminowych.
+- Efekty korelacji zostały jedynie dla Bitcoina i obligacji długoterminowych
 - Efekty heteroskedastyczności zostały całkowicie wyeliminowane.
-- Reszty nie mają rozkładu normalnego, są asymetryczne, często mają ciężkie ogony.
+- Reszty nie mają rozkładu normalnego, są asymetryczne, często mają ciężkie ogony
 
 # Testy stacjonarności i autokorelacji standaryzowanych reszt
 
 ```{python}
-#| tbl-cap: "P-wartości testów stacjonarności KPSS, PP i ADF"
+#| tbl-cap: "$p$-wartości testów stacjonarności KPSS, PP i ADF"
 
 df_lb = model_result.test.post_vol_statio.reset_index(names="Test")
 (
@@ -156,7 +158,7 @@ df_lb = model_result.test.post_vol_statio.reset_index(names="Test")
 ```
 
 ```{python}
-#| tbl-cap: "P-wartości testów autokorelacji Ljunga-Boxa"
+#| tbl-cap: "$p$-wartości testów autokorelacji Ljunga-Boxa"
 
 df_lb = model_result.test.post_vol_autocorr.reset_index(names="Test")
 (
@@ -169,7 +171,7 @@ df_lb = model_result.test.post_vol_autocorr.reset_index(names="Test")
 # Testy ARCH i normalność standaryzowanych reszt
 
 ```{python}
-#| tbl-cap: "P-wartości testów efektów ARCH Engle'a"
+#| tbl-cap: "$p$-wartości testów efektów ARCH Engle'a"
 
 df_lb = model_result.test.post_vol_arch.reset_index(names="Test")
 (
@@ -179,7 +181,7 @@ df_lb = model_result.test.post_vol_arch.reset_index(names="Test")
 ```
 
 ```{python}
-#| tbl-cap: "P-wartości testów normalności Jarque-Bera i Shapiro-Wilka oraz próbkowe skośność i kurtoza"
+#| tbl-cap: "$p$-wartości testów normalności Jarque-Bera i Shapiro-Wilka oraz próbkowe skośność i kurtoza"
 
 df_lb = model_result.test.normality.reset_index(names="Test")
 (
@@ -261,16 +263,12 @@ latex_str = latex_str.replace(
 print(latex_str, "\n")
 
 print(
-    rf"\vspace{{1cm}}\centering\footnotesize "
-    rf"\textbf{{Poziom obcięcia:}} {model_result.copula.trunc_lvl} \quad | \quad "
-    rf"\textbf{{Log-Likelihood:}} {model_result.copula.loglik:.2f} \quad | \quad "
+    rf"\vspace{{0.3cm}}\centering\footnotesize"
+    rf"\textbf{{Poziom obcięcia:}} {model_result.copula.trunc_lvl} \quad | \quad"
+    rf"\textbf{{Log-Likelihood:}} {model_result.copula.loglik:.2f} \quad | \quad"
     rf"\textbf{{mBICv:}} {model_result.copula.mbicv:.2f}"
 )
 ```
-
-# Wykres estymowanej struktury R-Vine
-
-OBRAZEK DO DODANIA, zrobię to potem, w razie czego do usunięcia
 
 # Prognoza na ostatnim okienku
 
@@ -303,25 +301,26 @@ print(
 
 print(
     rf"\vspace{{1cm}}\centering\footnotesize"
-    rf"\textbf{{Rzeczywista strata}}: DO WYLICZENIA"
+    rf"\textbf{{Rzeczywista 10-dniowa stopa zwrotu}}: -6,39%"
 )
 ```
 
 # Backtesty w oknie kroczącym
 
 ```{python}
-#| fig-cap: "Przekroczenia VaR99 w 250-dniowym oknie kroczącym"
+#| fig-cap: "Przekroczenia $\\text{VaR}_{99\\%}$ w 250-dniowym oknie kroczącym"
 
 backtest_result.frtb_plots.plt099
 ```
 
 # Testy na poziom VaR
 
-- Zakładając poprawność wyznaczonego przez model $VaR_{1-\alpha}$, przekroczenia tych poziomów mają rozkład $\mathrm{Bin}(n,\alpha)$, gdzie $n$ to liczba testowanych dni.
-- Dzięki temu testem $H_0: p = \alpha$ vs $H_1: p \neq \alpha$, gdzie $p$ to rzeczywiste prawdopodobieństwo przekroczenia poziomu $VaR_{1-\alpha}$, możemy sprawdzić czy model jest niepoprawny.
-- W naszym przypadku, dla dwóch najważniejszych poziomów $\alpha$ taka $H_0$ nie została odrzucona.
+- Zakładając poprawność wyznaczonego przez model $\text{VaR}_{1-\alpha}$, przekroczenia tych poziomów mają rozkład $\mathcal{B}(n,\alpha)$, gdzie $n$ to liczba testowanych dni.
+- Dzięki temu testem $H_0: p = \alpha$ VS $H_1: p \neq \alpha$, gdzie $p$ to rzeczywiste prawdopodobieństwo przekroczenia poziomu $\text{VaR}_{1-\alpha}$, możemy sprawdzić czy model jest niepoprawny.
+- W naszym przypadku, dla dwóch najważniejszych poziomów $\alpha$, taka $H_0$ nie została odrzucona.
+
 ```{python}
-#| tbl-cap: "P-wartości testów zgodności poziomów VaR"
+#| tbl-cap: "$p$-wartości testów zgodności poziomów VaR"
 df = (
     backtest_result.back_metrics_result.var_pvals
     .reset_index(drop=True)
@@ -336,3 +335,19 @@ df = df[["VaR", "0.975", "0.99"]]
     .fmt_number(columns=["0.975", "0.99"], decimals=4)
 )
 ```
+
+# Ograniczenia modelu i założenia upraszczające
+
+* **Jednolity horyzont ryzyka**: Przyjęto stały horyzont 10-dniowy dla wszystkich aktywów, gdy w rzeczywistości różne klasy aktywów podlegają zróżnicowanym horyzontom płynności
+* **Uproszczona dynamika szeregu**: Pozostawienie autokorelacji reszt dla `BTCUSD` oraz `TLT`.
+* **Stałe, równe wagi w portfelu**
+* **Brak kosztów transakcyjnych**
+* **Niespójność kalendarza notowania**: Wyrównanie rynku 24/7 kryptowalut do dni sesyjnych giełdy USA
+
+# {.plain}
+
+\begin{center}
+  \Huge \textbf{Dziękujemy za uwagę!}\\
+  \vspace{0.8cm}
+  \normalsize Czy są jakieś pytania?
+\end{center}

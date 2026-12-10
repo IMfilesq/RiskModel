@@ -1,0 +1,78 @@
+data:
+  window_size: 1000
+  use_stooq: true
+  start_date: '2010-07-19'
+  end_date: '2026-11-09'
+  file_path: !!python/object/apply:pathlib.WindowsPath
+  - data
+  - price_data.csv
+  crypto_tickers:
+  - btcusd
+  oth_tickers:
+  - GLD
+  - SPY
+  - QQQ
+  - TLT
+  - XLP
+  - XLV
+  weights:
+  - 0.14285714285714285
+  - 0.14285714285714285
+  - 0.14285714285714285
+  - 0.14285714285714285
+  - 0.14285714285714285
+  - 0.14285714285714285
+  - 0.14285714285714285
+garch:
+  order:
+  - - 1
+    - 0
+    - 1
+    - 0
+  - - 1
+    - 0
+    - 1
+    - 0
+  - - 1
+    - 0
+    - 1
+    - 0
+  - - 1
+    - 0
+    - 1
+    - 0
+  - - 1
+    - 0
+    - 1
+    - 0
+  - - 1
+    - 0
+    - 1
+    - 0
+  - - 1
+    - 0
+    - 1
+    - 0
+  aic_garch: false
+  dist: normal
+  p_max: 5
+  q_max: 5
+test:
+  lb_max_lag: 3
+simulation:
+  horizon: 10
+  n_sims: 10000
+plot:
+  create: true
+backtest:
+  run: false
+  run_frtb: false
+  viol_window: 250
+  window_size: 1000
+risk_measure:
+  es_level:
+  - 0.975
+  - 0.99
+  var_level:
+  - 0.975
+  - 0.99
