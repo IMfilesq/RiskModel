@@ -16,75 +16,382 @@ format:
     fig-cap-location: bottom
     documentclass: scrartcl
     header-includes:
-      - \setkomafont{disposition}{\normalcolor\bfseries\rmfamily}
-      - \usepackage{setspace}
-      - \onehalfspacing
+        - \setkomafont{disposition}{\normalcolor\bfseries\rmfamily}
+        - \usepackage{setspace}
+        - \onehalfspacing
     toc: true
     toc-depth: 3
     number-sections: true
     colorlinks: false
     papersize: a4
     geometry:
-      - top=25mm
-      - bottom=25mm
-      - left=25mm
-      - right=25mm
+        - top=25mm
+        - bottom=25mm
+        - left=25mm
+        - right=25mm
 ---
 
 ```{python}
 import pickle
 from pathlib import Path
+from great_tables import GT
 from riskmodel.schemas import BacktestResult, ModelResult
+import pandas as pd
+
+pickle_path = Path("Data/backtest_result.pkl")
+with pickle_path.open("rb") as f:
+    backtest_result: BacktestResult = pickle.load(f)
+
+pickle_path = Path("Data/backtest_result_10d.pkl")
+with pickle_path.open("rb") as f:
+    backtest_result_10d: BacktestResult = pickle.load(f)
+
+pickle_path = Path("Data/First window/model_result.pkl")
+with pickle_path.open("rb") as f:
+    model_result: ModelResult = pickle.load(f)
+
+pickle_path = Path("Data/Last window/model_result.pkl")
+with pickle_path.open("rb") as f:
+    model_lastdays_result: ModelResult = pickle.load(f)
+```
+
+# Wstęp
+
+## Motywacja
+
+Niniejsza praca dotyczy budowy modelu ryzyka rynkowego dla portfela płynnych, notowanych na giełdzie aktywów. Wybór tematu wynika z chęci praktycznego zbadania metod radzenia sobie ze specyficznymi własnościami danych giełdowych, takimi jak zmienna w czasie wariancja warunkowa, grube ogony rozkładów stóp zwrotu czy nieliniowe zależności między aktywami, które istotnie utrudniają rzetelne modelowanie. Innym powodem pracy nad tym modelem był brak łatwo dostępnych narzędzi tego typu przeznaczonych dla inwestorów indywidualnych.
+
+## Cel projektu
+
+Celem projektu było uzyskanie rzetelnych oszacowań miar ryzyka, dbając o uniwersalność i stabilność architektury na szerokiej klasie aktywów. Pozwoliłoby to użytkować model na różnych portfelach inwestycyjnych.
+
+Walidacja opracowanego rozwiązania oparta jest na testach wstecznych, inspirowanych wybranymi rozwiązaniami standardu FRTB (Fundamental Review of the Trading Book) [@basel2019], stosowanego w nadzorze nad ryzykiem rynkowym instytucji finansowych.
+
+## Zakres projektu
+
+W projekcie przyjęto podejście łączące modelowanie zmienności rynkowej (model GARCH), szacowanie ryzyka skrajnych strat poszczególnych aktywów (teoria wartości ekstremalnych) oraz opis zależności między nimi (kopuły). Uwzględnienie tych aspektów ma kluczowe znaczenie praktyczne. Użycie modelu, który pomija podobne efekty, grozi niedoszacowaniem miar ryzyka.
+
+W ramach pracy zaprojektowane i zbudowane zostało ogólnodostępne repozytorium, które pozwala na wybór aktywów, analizę danych i dopasowania podmodeli, obliczenie miar ryzyka i testy wsteczne.
+
+## Opis danych
+
+Aktywa użyte do budowy modelu znajdują się w tabeli [-@tbl-assets]. Zostały dobrane tak, aby były możliwie różnorodne, reprezentując jednocześnie typowe elementy portfela inwestycyjnego. Przypisaliśmy im jednakowe wagi. Wszystkie, poza Bitcoinem, są funduszami typu ETF (*Exchange Traded Fund*). Dane dzienne pobraliśmy z portalu *Stooq.pl*, pozostawiliśmy wyłącznie daty, w których wszystkie aktywa były notowane jednocześnie. Najwcześniejsze notowanie to 19.07.2010, a najpóźniejsze 09.11.2026. Architekturę modelu dostosowywaliśmy do pierwszych 1000 dni, natomiast testy wsteczne były przeprowadzane od 1001 dnia do 09.11.2026. Liczba ta zapewnia elastyczność w dopasowywaniu do warunków panujących na rynku, ale jednocześnie pozwala na stabilne dopasowanie ogonów rozkładów strat.
+
+```{python}
+#| label: tbl-assets
+#| tbl-cap: "Tickery oraz opisy aktywów wchodzących w skład testowego portfela"
+import pandas as pd
 from great_tables import GT
 
-pickle_path = Path("/home/igorm/quant_projects/RiskModel/outputs/2026-11-29/20-11-26/backtest_result.pkl")
-with pickle_path.open("rb") as f:
-    backtest_result : BacktestResult = pickle.load(f)
+assets_info = {
+    "BTCUSD": "Kryptowaluta Bitcoin",
+    "GLD": "Złoto",
+    "SPY": "Największe spółki USA",
+    "QQQ": "Spółki technologiczne USA",
+    "TLT": "Długoterminowe obligacje skarbowe USA",
+    "XLP": "Produkcja dóbr pierwszej potrzeby",
+    "XLV": "Sektor ochrony zdrowia",
+}
 
-pickle_path = Path("/home/igorm/quant_projects/RiskModel/outputs/2026-11-30/17-57-46/model_result.pkl")
-with pickle_path.open("rb") as f:
-    model_result : ModelResult = pickle.load(f)
+df = pd.DataFrame(list(assets_info.items()), columns=["Ticker", "Aktywo/Sektor"])
+GT(df)
 ```
 
-# Wzór na E
+# Przegląd literatury
 
-Wzór: $E = mc^2$
+# Podstawowe pojęcia
 
-## Wykres
+## Zwroty logarytmiczne
 
-Przykładowy model reszt przedstawiono na wykresie [-@fig-btcfig].
+Standardowym sposobem na przygotowanie notowań giełdowych do modelowania jest transformacja na zwroty logarytmiczne $r_i$:
+
+$$r_i = \log\left(\frac{x_i}{x_{i-1}}\right),$$
+
+gdzie $x_i$ to cena rynkowa jednostki aktywa w dniu $i$.
+
+Transformacja ta często pozwala uzyskać stacjonarność danych.
+
+## Stacjonarność
+
+Dane stacjonarne charakteryzują się tym, że zarówno wariancja (zmienność) jak i wartość średnia są stałe w czasie. Jest ona typowym założeniem modeli szeregów czasowych. Formalnie mówimy, że szereg $r_t$ jest stacjonarny, jeżeli istnieją takie liczby $\mu$, $\sigma$ oraz funkcja $\gamma$, że dla każdego $t$:
+
+- $\mathbb{E}[r_t] = \mu$
+- $\operatorname{Var}(r_t) = \sigma^2 < \infty$
+- $\operatorname{Cov}(r_t, r_{t+k}) = \gamma(k)$
+
+### Test KPSS
+
+Test Kwiatkowskiego–Phillipsa–Schmidta–Shina (KPSS) [@kpss1992] weryfikuje stacjonarność szeregu. Zakładamy, że szereg można rozłożyć na trend deterministyczny, błądzenie losowe i stacjonarny szum:
+$$y_t = \alpha + \xi t + w_t + e_t, \qquad w_t = w_{t-1} + \eta_t, \quad \eta_t \sim (0, \sigma_\eta^2),$$
+
+gdzie $\alpha + \xi t$ to stała i trend deterministyczny, $w_t$ to składnik błądzenia losowego, a $e_t$ to stacjonarny szum.
+
+Hipotezy:
+
+- $H_0: \sigma_\eta^2 = 0$ – brak błądzenia losowego, szereg jest stacjonarny wokół trendu,
+- $H_1: \sigma_\eta^2 > 0$ – występuje błądzenie losowe, szereg jest niestacjonarny.
+
+### Test Phillipsa–Perrona
+
+Test Phillipsa–Perrona (PP) [@phillips1988] jest testem stacjonarności. Zakładamy model
+$$y_t = \alpha + \varphi\, y_{t-1} + e_t.$$
+
+Hipotezy:
+
+- $H_0: \varphi = 1$ – szereg jest niestacjonarny,
+- $H_1: \varphi < 1$ – szereg jest stacjonarny.
+
+### Test ADF
+
+Rozszerzony test Dickeya–Fullera (ADF) [@dickey1979] również jest testem stacjonarności. Zakładamy model
+$$\Delta y_t = \alpha + \beta t + \theta\, y_{t-1} + \sum_{i=1}^{p} \delta_i \Delta y_{t-i} + e_t,$$
+
+w którym dodatkowe opóźnione różnice $\Delta y_{t-i}$ pozwalają usunąć autokorelację z reszt $e_t$.
+
+Hipotezy:
+
+- $H_0: \theta = 0$ – szereg jest niestacjonarny,
+- $H_1: \theta < 0$ – szereg jest stacjonarny.
+
+## Autokorelacja
+
+Rozpatruje się ją dla danych stacjonarnych. W kontekście notowań giełdowych odpowiada na pytanie, jak kierunek zwrotów z przeszłości prognozuje zwrot na przyszłość. Formalnie autokorelację $\rho_k$ rzędu $k$ definiujemy jako:
+
+$$\rho_k = \frac{\operatorname{Cov}(r_t, r_{t-k})}{\operatorname{Var}(r_t)},$$
+
+Jej estymatorem jest autokorelacja próbkowa:
+
+$$\hat{\rho}_k = \frac{\sum_{t=k+1}^{T} (r_t - \bar{r})(r_{t-k} - \bar{r})}{\sum_{t=1}^{T} (r_t - \bar{r})^2}.$$
+
+### Test Ljunga–Boxa
+
+Test Ljunga–Boxa [@ljung1978] służy do łącznej weryfikacji autokorelacji do rzędu $h$. Zakładamy, że badany szereg jest stacjonarny.
+
+Hipotezy:
+
+- $H_0: \rho_1 = \dots = \rho_h = 0$ (brak autokorelacji),
+- $H_1:$ istnieje takie $k \le h$, że $\rho_k \neq 0$.
+
+Statystyka testowa wyraża się wzorem:
+$$Q = T(T+2) \sum_{k=1}^{h} \frac{\hat{\rho}_k^2}{T-k} \;\overset{H_0}{\sim}\; \chi^2_h \quad \text{(asymptotycznie)}, \qquad p = \mathbb{P}\left(\chi^2_h \ge Q_{\text{obs}}\right),$$
+
+gdzie $T$ to liczba obserwacji, a $\hat{\rho}_k$ to autokorelacja próbkowa rzędu $k$. Małe $p$-wartości prowadzą do odrzucenia hipotezy o braku autokorelacji.
+
+## Heteroskedastyczność warunkowa
+
+Naturalnie charakteryzuje ona dane finansowe ze względu na występowanie zarówno okresów podwyższonej (strach lub chciwość), jak i obniżonej zmienności (spokój na rynku). Formalnie występuje ona, jeżeli wariancja warunkowa
+
+$$\operatorname{Var}(\varepsilon_t \mid \mathcal{F}_{t-1}) = \sigma_t^2$$
+
+nie jest stała, lecz zależy od dotychczasowej historii szeregu. Tu $\varepsilon_t = r_t - \mu$ to reszta, a $\mathcal{F}_{t-1}$ to informacja dostępna do chwili $t-1$.
+
+### Test Engle'a
+
+Test Engle'a [@engle1982] weryfikuje obecność efektu ARCH, który implikuje heteroskedastyczność danych. Zakładamy model ARCH($p$) dla reszt $\varepsilon_t = \sigma_t z_t$, gdzie $z_t \sim \text{i.i.d.}(0,1)$:
+$$\sigma_t^2 = \omega + \sum_{i=1}^{p} \alpha_i\, \varepsilon_{t-i}^2.$$
+
+Hipotezy:
+
+- $H_0: \alpha_1 = \dots = \alpha_p = 0$ – stała wariancja,
+- $H_1:$ występuje efekt ARCH (grupowanie zmienności).
+
+## Normalność
+
+Dane są normalne, jeżeli pochodzą z rodziny rozkładów normalnych. Ze względu na wygodne własności teoretyczne takich danych przyjęcie założenia o normalności znacznie upraszcza modelowanie. Poprawna identyfikacja, czy dane pochodzą z rozkładu normalnego, jest kluczowa, ponieważ jego nieuzasadnione użycie grozi niedoszacowaniem prawdopodobieństwa ekstremalnych strat.
+
+### Test Shapiro–Wilka
+
+Test Shapiro–Wilka [@shapiro1965] weryfikuje normalność rozkładu. Zakładamy, że dysponujemy próbą niezależnych obserwacji $x_1, \dots, x_T$ o jednakowym rozkładzie.
+
+Hipotezy:
+
+- $H_0:$ próba pochodzi z rozkładu normalnego,
+- $H_1:$ rozkład jest inny niż normalny.
+
+### Test Jarque–Bera
+
+Test Jarque–Bera [@jarque1987] weryfikuje normalność na podstawie skośności $S$ i kurtozy $K$ próbkowej. Zakładamy, że dysponujemy próbą niezależnych obserwacji $x_1, \dots, x_T$ o jednakowym rozkładzie.
+
+Hipotezy:
+
+- $H_0:$ rozkład jest normalny,
+- $H_1:$ brak normalności.
+
+Statystyka testowa i $p$-wartość:
+$$\mathrm{JB} = \frac{T}{6}\left(S^2 + \frac{(K-3)^2}{4}\right) \;\overset{H_0}{\sim}\; \chi^2_2 \quad \text{(asymptotycznie)}, \qquad p = \mathbb{P}\left(\chi^2_2 \ge \mathrm{JB}_{\text{obs}}\right).$$
+
+Dla rozkładu normalnego $S = 0$ oraz $K = 3$, więc duże wartości statystyki świadczą o odstępstwie od normalności.
+
+## Testowanie poprawności wyznaczonego VaR
+
+Przy założeniu poprawności modelu $\text{VaR}_{1-\alpha}$ oraz niezależności kolejnych przekroczeń (wspieranej odpowiednim przygotowaniem danych przed modelowaniem strat oraz weryfikacją na rozłącznych oknach prognoz) liczba przekroczeń w próbie o długości $n$ ma rozkład $\mathcal{B}(n, \alpha)$. Umożliwia to weryfikację, czy rzeczywiste prawdopodobieństwo przekroczenia $p$ odpowiada założonemu poziomowi $\alpha$, poprzez test hipotez $H_0: p = \alpha$ przeciwko $H_1: p \neq \alpha$. W naszej pracy zastosowaliśmy dokładny test dwumianowy [@kupiec1995].
+
+# Wyniki
+
+W dalszej części pracy, na potrzeby testów statystycznych, przyjmujemy standardowy poziom istotności $\alpha = 0{,}05$.
+
+## Modelowanie
+
+Ta sekcja poświęcona jest analizie statystycznej danych giełdowych oraz diagnostyce podmodeli na pierwszych 1000 dostępnych notowań (od 19.07.2010 do 16.07.2014).
+
+### Własności zwrotów logarytmicznych
+
+W pierwszej kolejności przekształciliśmy dane na zwroty logarytmiczne.
+
+W tabeli [-@tbl-pre-vol-statio] znajdują się $p$-wartości testów stacjonarności. Wnioskujemy, że zwroty logarytmiczne są stacjonarne, co umożliwia dalsze modelowanie i analizę. Wykorzystywana przez nas implementacja testu KPSS ucina wartości do progu $0{,}1$ w dół, jednak przy przyjętym poziomie istotności nie wpływa to na interpretację wyników.
+
+Tabela [-@tbl-pre-vol-autocorr] pokazuje, że dla większości aktywów występują autokorelacje. Jest to efekt niepożądany przy dalszym modelowaniu, jednak dodanie do równania GARCH komponentu AR niskich rzędów nie poprawiło sytuacji. Ostatecznie, aby uniknąć ryzyka związanego z niestabilnością modeli wyższych rzędów, postanowiliśmy nie dodawać komponentu AR.
+
+Na podstawie tabeli [-@tbl-pre-vol-arch] wnioskujemy, że wszystkie aktywa wykazują silne efekty ARCH, co uzasadnia przejście do modeli z rodziny GARCH w kolejnych etapach projektu. $p$-wartości zostały wyznaczone w dwóch wariantach testu i oba jednoznacznie wskazują na heteroskedastyczność.
 
 ```{python}
-#| label: fig-btcfig
-#| fig-cap: "Model reszt Bitcoina."
-#|
-model_result.fig.multi["BTCUSD"]
+#| label: tbl-pre-vol-statio
+#| tbl-cap: "$p$-wartości testów stacjonarności KPSS, PP i ADF dla zwrotów logarytmicznych"
+
+df_lb = model_result.test.pre_vol_statio.reset_index(names="Test")
+(
+    GT(df_lb)
+    .fmt_number(columns=model_result.test.pre_vol_statio.columns.tolist(), decimals=4)
+)
 ```
 
-# Tabela
+```{python}
+#| label: tbl-pre-vol-autocorr
+#| tbl-cap: "$p$-wartości testów autokorelacji Ljunga–Boxa dla zwrotów logarytmicznych"
+
+df_lb = model_result.test.pre_vol_autocorr.reset_index(names="Test")
+(
+    GT(df_lb)
+    .fmt_number(columns=model_result.test.pre_vol_autocorr.columns.tolist(), decimals=4)
+)
+```
 
 ```{python}
-#| label: tbl-actab
-#| tbl-cap: "P-wartości testów LB na resztach z GARCH"
+#| label: tbl-pre-vol-arch
+#| tbl-cap: "$p$-wartości testów efektów ARCH Engle'a dla zwrotów logarytmicznych"
+
+df_lb = model_result.test.pre_vol_arch.reset_index(names="Test")
+(
+    GT(df_lb)
+    .fmt_number(columns=model_result.test.pre_vol_arch.columns.tolist(), decimals=4)
+)
+```
+
+### Własności standaryzowanych reszt
+
+Na podstawie tabeli [-@tbl-post-vol-statio] wnioskujemy, że standaryzowane reszty pozostały stacjonarne. Jedyną wątpliwość budzi GLD, ponieważ w tym przypadku test KPSS wskazuje na brak stacjonarności.
+
+Ciekawą obserwacją jest to, że standaryzowane reszty wykazują autokorelację jedynie dla BTCUSD oraz TLT. Jedną z możliwych przyczyn jest to, że efekty heteroskedastyczności dla zwrotów logarytmicznych zaniżały $p$-wartości w teście Ljunga–Boxa. $p$-wartości znajdują się w tabeli [-@tbl-post-vol-autocorr].
+
+Tabela [-@tbl-post-vol-arch] jednoznacznie pokazuje, że model GARCH skutecznie usunął efekty heteroskedastyczności z danych.
+
+Na podstawie tabeli [-@tbl-normality] wnioskujemy, że dane nie mają rozkładu normalnego. Niektóre z aktywów cechują silne asymetrie, inne posiadają ciężkie ogony. W związku z tym modelowanie standaryzowanych reszt będzie wymagało bardzo elastycznego podejścia.
+
+Podsumowując, poza autokorelacjami dla BTCUSD oraz TLT, udało nam się otrzymać dane będące w przybliżeniu niezależnymi o jednakowym rozkładzie. Dzięki temu możemy przejść do modelowania rozkładów poszczególnych aktywów.
+
+
+```{python}
+#| label: tbl-post-vol-statio
+#| tbl-cap: "$p$-wartości testów stacjonarności KPSS, PP i ADF dla standaryzowanych reszt"
+
+df_lb = model_result.test.post_vol_statio.reset_index(names="Test")
+df_lb
+```
+
+```{python}
+#| label: tbl-post-vol-autocorr
+#| tbl-cap: "$p$-wartości testów autokorelacji Ljunga–Boxa dla standaryzowanych reszt"
 
 df_lb = model_result.test.post_vol_autocorr.reset_index(names="Test")
 (
     GT(df_lb)
-    .fmt_number(columns=model_result.test.post_vol_autocorr.columns.tolist(),decimals=4)
+    .fmt_number(columns=model_result.test.post_vol_autocorr.columns.tolist(), decimals=4)
 )
 ```
 
-P-wartości testów LB znajdują się w tabeli [-@tbl-actab].
+```{python}
+#| label: tbl-post-vol-arch
+#| tbl-cap: "$p$-wartości testów efektów ARCH Engle'a dla standaryzowanych reszt"
 
-## Test odwołania
+df_lb = model_result.test.post_vol_arch.reset_index(names="Test")
+(
+    GT(df_lb)
+    .fmt_number(columns=model_result.test.post_vol_arch.columns.tolist(), decimals=4)
+)
+```
 
-Książka na której oparto większość metodologii to @mcneil2015qrm.
+```{python}
+#| label: tbl-normality
+#| tbl-cap: "$p$-wartości testów normalności Jarque–Bera i Shapiro–Wilka oraz próbkowe skośność i kurtoza dla standaryzowanych reszt"
+
+df_lb = model_result.test.normality.reset_index(names="Test")
+(
+    GT(df_lb)
+    .fmt_number(columns=model_result.test.normality.columns.tolist(), decimals=4)
+)
+```
+
+## Testy wsteczne
+
+Testy wsteczne przeprowadzamy, dopasowując model na 1000-dniowym oknie kroczącym. W przypadku 1-dniowego $\text{VaR}$ przesuwamy je o 1 dzień i rekalibrujemy model, a analogicznie dla 10-dniowego $\text{VaR}$ przesuwamy je o 10 dni i ponownie dokonujemy rekalibracji. Dzięki temu uzyskujemy w przybliżeniu niezależne zwroty.
+
+### Analiza statystyczna przekroczeń $VaR$
+
+Jak widać w tabelach [-@tbl-tend-var-pvals] oraz [-@tbl-oned-var-pvals], zarówno dla 10-dniowych, jak i 1-dniowych $\text{VaR}$ nie mamy podstaw, by uznać wyznaczone przez model miary ryzyka za nieodpowiednie. Wysokie $p$-wartości sugerują wręcz, że otrzymane liczby przekroczeń są bardzo typowe dla poziomów $99\%$ oraz $97{,}5\%$.
+
+```{python}
+#| label: tbl-tend-var-pvals
+#| tbl-cap: "$p$-wartości testów zgodności 10-dniowych poziomów VaR"
+
+df = (
+    backtest_result_10d.back_metrics_result.var_pvals
+    .reset_index(drop=True)
+    .copy()
+)
+df.columns = ["0.975", "0.99"]
+df["VaR"] = "pval"
+df = df[["VaR", "0.975", "0.99"]]
+
+(
+    GT(df)
+    .fmt_number(columns=["0.975", "0.99"], decimals=4)
+)
+```
+
+```{python}
+#| label: tbl-oned-var-pvals
+#| tbl-cap: "$p$-wartości testów zgodności 1-dniowych poziomów VaR"
+
+df = (
+    backtest_result.back_metrics_result.var_pvals
+    .reset_index(drop=True)
+    .copy()
+)
+df.columns = ["0.975", "0.99"]
+df["VaR"] = "pval"
+df = df[["VaR", "0.975", "0.99"]]
+
+(
+    GT(df)
+    .fmt_number(columns=["0.975", "0.99"], decimals=4)
+)
+```
 
 
+### Testy wsteczne inspirowane FRTB
 
+Na wykresie [-@fig-backtest-099] przedstawiono liczbę przekroczeń wyznaczonego przez model 1-dniowego $\text{VaR}_{0{,}99}$ w 250-dniowych oknach kroczących. Zgodnie ze standardem FRTB [@basel2019] liczba ta nie może w żadnym przypadku przekroczyć 12. W przypadku naszego modelu obserwujemy ich najwyżej 7. Ponadto widzimy, że liczba przekroczeń oscyluje wokół teoretycznej wartości oczekiwanej równej $2{,}5$.
 
+```{python}
+#| label: fig-backtest-099
+#| fig-cap: "Przekroczenia $\\text{VaR}_{99\\%}$ w 250-dniowym oknie kroczącym"
 
+backtest_result.frtb_plots.plt099
+```
 
+# Podsumowanie
 
+# Bibliografia
 
-# Literatura
+::: {#refs}
+:::

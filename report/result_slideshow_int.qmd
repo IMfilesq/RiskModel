@@ -1,28 +1,34 @@
 ---
 title: "Model Ryzyka Rynkowego w Standardzie FRTB"
-subtitle: "Prezentacja wyników"
-date: "2026-12-10"
-date-format: "DD.MM.YYYY"
+date: "10.12.2026"
 author: "Igor Misterowicz, Filip Michewicz"
 lang: pl
+fig-align: center
 echo: false
 bibliography: references.bib
 csl: ieee.csl
 link-citations: true
 format:
-  beamer:
-    theme: Madrid
-    #colortheme: dove
-    fonttheme: serif
-    aspectratio: 169
-    navigation: horizontal
-    section-titles: true
-    toc: false
-    fig-align: center
+  pdf:
+    fig-format: pdf
+    fontsize: 12pt
+    tbl-cap-location: top
+    fig-cap-location: bottom
+    documentclass: scrartcl
     header-includes:
-      - \setbeamersize{text margin left=1cm,text margin right=1cm}
-      - \setbeamertemplate{navigation symbols}{}
-      - \setbeamertemplate{footline}[frame number]
+- \setkomafont{disposition}{\normalcolor\bfseries\rmfamily}
+- \usepackage{setspace}
+- \onehalfspacing
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    colorlinks: false
+    papersize: a4
+    geometry:
+- top=25mm
+- bottom=25mm
+- left=25mm
+- right=25mm
 ---
 
 ```{python}
@@ -32,322 +38,79 @@ from great_tables import GT
 from riskmodel.schemas import BacktestResult, ModelResult
 import pandas as pd
 
-pickle_path = Path(r"Data\backtest_result.pkl")
+pickle_path = Path("Data/backtest_result.pkl")
 with pickle_path.open("rb") as f:
     backtest_result: BacktestResult = pickle.load(f)
 
-pickle_path = Path(r"Data\First window\model_result.pkl")
+pickle_path = Path("Data/backtest_result_10d.pkl")
+with pickle_path.open("rb") as f:
+    backtest_result_10d: BacktestResult = pickle.load(f)
+
+pickle_path = Path("Data/First window/model_result.pkl")
 with pickle_path.open("rb") as f:
     model_result: ModelResult = pickle.load(f)
 
-pickle_path = Path(r"Data\Last window\model_result.pkl")
+pickle_path = Path("Data/Last window/model_result.pkl")
 with pickle_path.open("rb") as f:
     model_lastdays_result: ModelResult = pickle.load(f)
 ```
 
-# Modelowany zakres
+# Wstęp {#sec-wstep}
 
-- Metodologia i postacie modeli były dobierane do danych z zakresu \newline 19.07.2010 - 16.07.2014. (1000 notowań dziennych)
-- Backtesty były przeprowadzane na danych z zakresu 19.07.2010 - 09.11.2026.
-- Jako ciekawostkę wyznaczamy miary ryzyka w horyzoncie 10-dniowym po 09.11.2026 (do 23.11.2026)
-- Analizowany portfel ma równomierne wagi $\left(w_i=1/7\right)$
+## Motywacja {#sec-motywacja}
 
-# Własności zwrotów logarytmicznych
+Niniejsza praca dotyczy budowy modelu ryzyka rynkowego dla portfela płynnych, notowanych na giełdzie aktywów. Wybór tematu wynika z chęci praktycznego zbadania metod radzenia sobie ze specyficznymi własnościami danych giełdowych, takimi jak zmienna w czasie wariancja, grube ogony rozkładów stóp zwrotu czy nieliniowe zależności między aktywami, które istotnie utrudniają rzetelne modelowanie. Innym powodem pracy nad tym modelem był brak łatwo dostępnych narzędzi tego typu przeznaczonych dla inwestorów indywidualnych.
 
-- Wszystkie aktywa były stacjonarne
-- Autokorelacja raz występuje, a raz nie, czasem pojawia się dopiero w wyższych rzędach. Większość tych efektów zniknie po przejściu na standaryzowane reszty z GARCH (nawet bez efektów AR)
-- Wszystkie aktywa wykazują silne efekty heteroskedastyczności
+## Cel projektu {#sec-cel-projektu}
 
-# Testy autokorelacji i stacjonarności
+Celem projektu było uzyskanie rzetelnych oszacowań miar ryzyka, dbając o uniwersalność i stabilność architektury na szerokiej klasie aktywów. Pozwoliłoby to użytkować model na różnych portfelach inwestycyjnych.
 
-```{python}
-#| tbl-cap: "$p$-wartości testów stacjonarności KPSS, PP i ADF"
+Walidacja opracowanego rozwiązania oparta jest na testach wstecznych, inspirowanych wybranymi rozwiązaniami standardu FRTB (Fundamental Review of the Trading Book), stosowanego w nadzorze nad ryzykiem rynkowym instytucji finansowych.
 
-df_lb = model_result.test.pre_vol_statio.reset_index(names="Test")
-(
-    GT(df_lb)
-    .fmt_number(columns=model_result.test.pre_vol_statio.columns.tolist(), decimals=4)
-)
-```
+## Zakres projektu {#sec-zakres-projektu}
+
+W projekcie przyjęto podejście łączące modelowanie zmienności rynkowej (model GARCH), szacowanie ryzyka skrajnych strat poszczególnych aktywów (teoria wartości ekstremalnych) oraz opis zależności między nimi (kopuły). Uwzględnienie tych aspektów ma kluczowe znaczenie praktyczne. Użycie modelu, które pomija podobne efekty grozi niedoszacowaniem miar ryzyka.
+
+W ramach pracy zaprojektowane i zbudowane zostało ogólnodostępne repozytorium, które pozwala na wybór aktywów, analizę danych i dopasowania podmodeli, obliczenie miar ryzyka i testy wsteczne.
+
+## Opis danych {#sec-opis-danych}
+
+Aktywa użyte do budowy modelu znajdują się w tabeli [-@tbl-assets]. Zostały dobrane tak, aby były możliwie różnorodne, reprezentując jednocześnie typowe elementy portfela inwestycyjnego. Przypisaliśmy im jednakowe wagi. Wszystkie, poza Bitcoinem są funduszami typu ETF (*Exchange Traded Fund*). Dane dzienne pobraliśmy z portalu *Stooq.pl*, pozostawiliśmy wyłącznie daty, w których wszystkie aktywa były notowane jednocześnie. Najwcześniejsze nototwanie to 19.07.2010, a najpóżniejsze 09.11.2026. Testy wsteczne przeprowadzaliśmy na całej historii, jednak architekturę modelu dostosowywaliśmy do pierwszego 1000 dni. Liczba ta zapewnia elastyczność w dopasowywaniu do warunków panujących na rynku, ale jednocześnie pozwala na stabilne dopasowanie ogonów rozkładów strat.
 
 ```{python}
-#| tbl-cap: "$p$-wartości testów autokorelacji Ljunga-Boxa"
+#| label: tbl-assets
+#| tbl-cap: "Tickery oraz opisy aktywów wchodzących w skład testowego portfela"
+import pandas as pd
+from great_tables import GT
 
-df_lb = model_result.test.pre_vol_autocorr.reset_index(names="Test")
-(
-    GT(df_lb)
-    .fmt_number(columns=model_result.test.pre_vol_autocorr.columns.tolist(), decimals=4)
-)
-```
-
-# Testy efektów ARCH
-
-```{python}
-#| tbl-cap: "$p$-wartości testów efektów ARCH Engle'a"
-
-df_lb = model_result.test.pre_vol_arch.reset_index(names="Test")
-(
-    GT(df_lb)
-    .fmt_number(columns=model_result.test.pre_vol_arch.columns.tolist(), decimals=4)
-)
-```
-
-# Istotność statystyczna parametrów modelu GARCH(1,1)
-
-```{python}
-#| label: garch_pvals
-#| output: asis
-
-garch_labels = {
-  "Const": r"$\mu$",
-  "omega": r"$\omega$",
-  "alpha[1]": r"$\alpha$",
-  "beta[1]": r"$\beta$",
-  "alpha[1] + beta[1]": r"$\alpha+\beta$",
+assets_info = {
+    "BTCUSD": "Kryptowaluta Bitcoin",
+    "GLD": "Złoto",
+    "SPY": "Największe spółki USA",
+    "QQQ": "Spółki technologiczne USA",
+    "TLT": "Długoterminowe obligacje skarbowe USA",
+    "XLP": "Produkcja dóbr pierwszej potrzeby",
+    "XLV": "Sektor ochrony zdrowia",
 }
 
-df_gpv = model_result.garch.pvals.rename(index=garch_labels)
-df_gpv.index.name = "Parametr"
-
-print(
-  df_gpv.to_latex(
-    escape=False,
-    float_format="%.4f",
-    caption="$p$-wartości parametrów modeli GARCH(1,1)",
-    label="tbl-garch_pvals"
-  )
-)
+df = pd.DataFrame(list(assets_info.items()), columns=["Ticker", "Aktywo/Sektor"])
+GT(df)
 ```
 
-# Estymacja parametrów modelu GARCH(1,1)
+# Przegląd literatury {#sec-przeglad-literatury}
 
-```{python}
-#| label: garch_est
-#| output: asis
+# Podstawowe pojęcia {#sec-podstawowe-pojecia}
 
-df_gpar = model_result.garch.coefs.rename(index=garch_labels)
-df_gpar.index.name = "Parametr"
+## Zwroty logarytmiczne {#sec-zwroty-logarytmiczne}
 
-print(
-  df_gpar.to_latex(
-    escape=False,
-    float_format="%.4f",
-    caption="Oszacowania parametrów modeli GARCH(1,1)",
-    label="tbl-garch_params"
-  )
-)
-```
+Standardowym sposobem na przygotowanie notowań giełdowych do modelowania jest transformacja na zwroty logarytmiczne $r_i$:
 
-# Własności standaryzowanych reszt z GARCH
+$$r_i = log(\frac{x_i}{x_{i-1}}),$$
 
-- Reszty pozostają stacjonarne
-- Efekty korelacji zostały jedynie dla Bitcoina i obligacji długoterminowych
-- Efekty heteroskedastyczności zostały całkowicie wyeliminowane.
-- Reszty nie mają rozkładu normalnego, są asymetryczne, często mają ciężkie ogony
+gdzie $x_i$ to cena rynkowa jednostki aktywa w dniu $i$.
 
-# Testy stacjonarności i autokorelacji standaryzowanych reszt
+Transformacja ta często pozwala uzyskać stacjonarność danych (zob. @sec-stacjonarnosc).
 
-```{python}
-#| tbl-cap: "$p$-wartości testów stacjonarności KPSS, PP i ADF"
+## Stacjonarność {#sec-stacjonarnosc}
 
-df_lb = model_result.test.post_vol_statio.reset_index(names="Test")
-(
-    GT(df_lb)
-    .fmt_number(columns=model_result.test.post_vol_statio.columns.tolist(), decimals=4)
-)
-```
-
-```{python}
-#| tbl-cap: "$p$-wartości testów autokorelacji Ljunga-Boxa"
-
-df_lb = model_result.test.post_vol_autocorr.reset_index(names="Test")
-(
-    GT(df_lb)
-    .fmt_number(columns=model_result.test.post_vol_autocorr.columns.tolist(), decimals=4)
-)
-```
-
-
-# Testy ARCH i normalność standaryzowanych reszt
-
-```{python}
-#| tbl-cap: "$p$-wartości testów efektów ARCH Engle'a"
-
-df_lb = model_result.test.post_vol_arch.reset_index(names="Test")
-(
-    GT(df_lb)
-    .fmt_number(columns=model_result.test.post_vol_arch.columns.tolist(), decimals=4)
-)
-```
-
-```{python}
-#| tbl-cap: "$p$-wartości testów normalności Jarque-Bera i Shapiro-Wilka oraz próbkowe skośność i kurtoza"
-
-df_lb = model_result.test.normality.reset_index(names="Test")
-(
-    GT(df_lb)
-    .fmt_number(columns=model_result.test.normality.columns.tolist(), decimals=4)
-)
-```
-
-# Rozkłady ogonowe standaryzowanych reszt
-
-```{python}
-#| label: dist_params
-#| output: asis
-
-dist_labels = {
-  "q_l": r"$q_l$",
-  "q_u": r"$q_u$",
-  "v_l": r"$v_l$",
-  "v_u": r"$v_u$",
-  "c_l": r"$\xi_l$",
-  "scale_l": r"$\sigma_l$",
-  "c_u": r"$\xi_u$",
-  "scale_u": r"$\sigma_u$"
-}
-
-df_dpar = model_result.dist.params.rename(index=dist_labels)
-df_dpar.index.name = "Parametr"
-
-print(
-  df_dpar.to_latex(
-    escape=False,
-    float_format="%.4f",
-    caption="Estymowane progi i parametry uogólnionego rozkładu Pareto",
-    label="tbl-dist_params"
-  )
-)
-```
-
-Wiersze $q_l$ oraz $q_u$ mają te same wartości ponieważ progi ogonów są z góry ustalone na $5\%$.
-
-# R-Vine copula
-
-```{python}
-#| label: copula
-#| output: asis
-
-col_labels = {
-    "tree": "Drzewo",
-    "edge": "Krawędź",
-    "tickers": "Aktywa",
-    "conditioning": "Warunki",
-    "family": "Rodzina",
-    "rotation": "Rotacja",
-    "tau": r"$\tau$",
-    "param_1": r"$\theta_1$",
-    "param_2": r"$\theta_2$",
-    "bic": "BIC",
-}
-
-df_cop = model_result.copula.summary
-
-for col in ["tau", "param_1", "param_2", "bic"]:
-    df_cop[col] = df_cop[col].map(lambda x: f"{x:.4f}" if pd.notna(x) else "-")
-df_cop["conditioning"] = df_cop["conditioning"].fillna("-")
-df_cop = df_cop.rename(columns=col_labels)
-
-latex_str = df_cop.to_latex(
-    index=False,
-    escape=False,
-    caption="Parametry copul w estymowanej strukturze R-Vine",
-    label="tbl-copula",
-)
-
-latex_str = latex_str.replace(
-    r"\begin{tabular}",
-    r"\scriptsize\setlength{\tabcolsep}{3.5pt}\renewcommand{\arraystretch}{0.88}\begin{tabular}",
-)
-
-print(latex_str, "\n")
-
-print(
-    rf"\vspace{{0.3cm}}\centering\footnotesize"
-    rf"\textbf{{Poziom obcięcia:}} {model_result.copula.trunc_lvl} \quad | \quad"
-    rf"\textbf{{Log-Likelihood:}} {model_result.copula.loglik:.2f} \quad | \quad"
-    rf"\textbf{{mBICv:}} {model_result.copula.mbicv:.2f}"
-)
-```
-
-# Prognoza na ostatnim okienku
-
-```{python}
-#| label: forecast
-#| output: asis
-
-rm = model_lastdays_result.risk_measures
-rows = []
-
-for v_lvl, v_val, e_val in zip(rm.var_level, rm.var, rm.es):
-    rows.append(
-      {
-        "Poziom ufności": rf"{v_lvl * 100:g}\%",
-        r"$\text{VaR}$": rf"{v_val * 100:.2f}\%",
-        r"$\text{ES}$": rf"{e_val * 100:.2f}\%",
-      }
-        )
-
-df_risk = pd.DataFrame(rows)
-
-print(
-    df_risk.to_latex(
-        index=False,
-        escape=False,
-        caption="Prognozowane miary ryzyka portfela (VaR oraz ES)",
-        label="tbl-risk-forecast",
-    )
-)
-
-print(
-    rf"\vspace{{1cm}}\centering\footnotesize"
-    rf"\textbf{{Rzeczywista 10-dniowa stopa zwrotu}}: -6,39%"
-)
-```
-
-# Backtesty w oknie kroczącym
-
-```{python}
-#| fig-cap: "Przekroczenia $\\text{VaR}_{99\\%}$ w 250-dniowym oknie kroczącym"
-
-backtest_result.frtb_plots.plt099
-```
-
-# Testy na poziom VaR
-
-- Zakładając poprawność wyznaczonego przez model $\text{VaR}_{1-\alpha}$, przekroczenia tych poziomów mają rozkład $\mathcal{B}(n,\alpha)$, gdzie $n$ to liczba testowanych dni.
-- Dzięki temu testem $H_0: p = \alpha$ VS $H_1: p \neq \alpha$, gdzie $p$ to rzeczywiste prawdopodobieństwo przekroczenia poziomu $\text{VaR}_{1-\alpha}$, możemy sprawdzić czy model jest niepoprawny.
-- W naszym przypadku, dla dwóch najważniejszych poziomów $\alpha$, taka $H_0$ nie została odrzucona.
-
-```{python}
-#| tbl-cap: "$p$-wartości testów zgodności poziomów VaR"
-df = (
-    backtest_result.back_metrics_result.var_pvals
-    .reset_index(drop=True)
-    .copy()
-)
-df.columns = ["0.975", "0.99"]
-df["VaR"] = "pval"
-df = df[["VaR", "0.975", "0.99"]]
-
-(
-    GT(df)
-    .fmt_number(columns=["0.975", "0.99"], decimals=4)
-)
-```
-
-# Ograniczenia modelu i założenia upraszczające
-
-* **Jednolity horyzont ryzyka**: Przyjęto stały horyzont 10-dniowy dla wszystkich aktywów, gdy w rzeczywistości różne klasy aktywów podlegają zróżnicowanym horyzontom płynności
-* **Uproszczona dynamika szeregu**: Pozostawienie autokorelacji reszt dla `BTCUSD` oraz `TLT`.
-* **Stałe, równe wagi w portfelu**
-* **Brak kosztów transakcyjnych**
-* **Niespójność kalendarza notowania**: Wyrównanie rynku 24/7 kryptowalut do dni sesyjnych giełdy USA
-
-# {.plain}
-
-\begin{center}
-  \Huge \textbf{Dziękujemy za uwagę!}\\
-  \vspace{0.8cm}
-  \normalsize Czy są jakieś pytania?
-\end{center}
+Dane stacjonarne
