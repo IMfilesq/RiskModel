@@ -26,6 +26,7 @@ dependencies = [
     "great-tables>=1.2.0",
     "jupyter>=1.1.1",
     "ipykernel>=7.4.0",
+    "tabulate>=0.10.0",
 ]
 
 [project.scripts]

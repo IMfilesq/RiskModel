@@ -1,6 +1,7 @@
 ---
 title: "Model Ryzyka Rynkowego w Standardzie FRTB"
-date: "18.12.2026"
+date: 2026-12-10
+date-format: "DD.MM.YYYY"
 author: "Igor Misterowicz, Filip Michewicz"
 lang: pl
 fig-align: center
@@ -18,9 +19,10 @@ format:
     fig-cap-location: bottom
     documentclass: scrartcl
     header-includes:
-        - \setkomafont{disposition}{\normalcolor\bfseries\rmfamily}
-        - \usepackage{setspace}
-        - \onehalfspacing
+    - \setkomafont{disposition}{\normalcolor\bfseries\rmfamily}
+    - \usepackage{setspace}
+    - \onehalfspacing
+    - \usepackage{xcolor}
     toc: true
     toc-depth: 3
     number-sections: true
@@ -77,15 +79,15 @@ Niniejsza praca dotyczy budowy modelu ryzyka rynkowego dla portfela płynnych, n
 
 ## Cel projektu
 
-Celem projektu było uzyskanie rzetelnych oszacowań miar ryzyka, dbając o uniwersalność i stabilność architektury na szerokiej klasie aktywów. Pozwoliłoby to użytkować model na różnych portfelach inwestycyjnych.
+Celem projektu było uzyskanie rzetelnych oszacowań miar ryzyka, dbając o uniwersalność i stabilność architektury na szerokiej klasie aktywów. Pozwoliłoby to stosować model na różnych portfelach inwestycyjnych.
 
 Walidacja opracowanego rozwiązania oparta jest na testach wstecznych, inspirowanych wybranymi rozwiązaniami standardu FRTB (Fundamental Review of the Trading Book) [@basel2019], stosowanego w nadzorze nad ryzykiem rynkowym instytucji finansowych.
 
 ## Zakres projektu
 
-W projekcie przyjęto podejście łączące modelowanie zmienności rynkowej (model GARCH), szacowanie ryzyka skrajnych strat poszczególnych aktywów (teoria wartości ekstremalnych) oraz opis zależności między nimi (kopuły). Uwzględnienie tych aspektów ma kluczowe znaczenie praktyczne. Użycie modelu, który pomija podobne efekty, grozi niedoszacowaniem miar ryzyka.
+W projekcie przyjęto podejście łączące modelowanie zmienności rynkowej (model GARCH), szacowanie ryzyka skrajnych strat poszczególnych aktywów (teoria wartości ekstremalnych) oraz opis zależności między nimi (kopuły). Uwzględnienie tych aspektów ma kluczowe znaczenie praktyczne. Użycie modelu, który pomija takie efekty, grozi niedoszacowaniem miar ryzyka.
 
-W ramach pracy zaprojektowane i zbudowane zostało ogólnodostępne repozytorium, które pozwala na wybór aktywów, analizę danych i dopasowania podmodeli, obliczenie miar ryzyka i testy wsteczne.
+W ramach pracy zaprojektowane i zbudowane zostało ogólnodostępne repozytorium, które pozwala na wybór aktywów, analizę danych i dopasowania podmodeli, obliczenie miar ryzyka i testy wsteczne. Repozytorium dostępne jest na \textcolor{blue}{\href{https://github.com/IMfilesq/RiskModel}{GitHub}}.
 
 ## Opis danych
 
@@ -116,9 +118,7 @@ print(df.to_markdown(index=False))
 
 \newpage
 
-# Przegląd literatury
-
-# Przegląd literatury
+# Przegląd najważniejszej literatury
 
 ## Standardy i dokumenty regulacyjne
 
@@ -145,7 +145,7 @@ print(df.to_markdown(index=False))
     - filtracja zmienności modelem GARCH(1,1) i weryfikacja własności standaryzowanych reszt (test Ljunga–Boxa na resztach oraz test Engle'a na efekt ARCH),
     - dopasowanie uogólnionego rozkładu Pareto (GPD) do dolnego i górnego ogona standaryzowanych reszt w ramach rozkładu semiparametrycznego.
 
-## Metodologia copul
+## Metodologia kopuł
 
 **Embrechts, P., McNeil, A. J., i Straumann, D. (2002).** *Correlation and dependence in risk management: Properties and pitfalls* [@embrechts2002]
 
@@ -160,7 +160,7 @@ print(df.to_markdown(index=False))
 **Joe, H. (2014).** *Dependence Modeling with Copulas* [@joe2014]
 
 - **Zakres:** obszerna monografia poświęcona teorii modelowania zależności oraz szczegółowym własnościom poszczególnych rodzin copul (symetria, zależność w ogonach, rotacje, rodziny dwuparametrowe).
-- **Charakter i ograniczenia:** pozycja wyczerpująca merytorycznie, ale za bardzo formalna – mało przystępna jako bezpośrednie źródło do praktycznej konstrukcji modelu wielowymiarowego.
+- **Charakter i ograniczenia:** pozycja wyczerpująca merytorycznie, ale zbyt formalna – mało przystępna jako bezpośrednie źródło do praktycznej konstrukcji modelu wielowymiarowego.
 - **Wykorzystanie w projekcie:**
     - główne źródło opisu i doboru zestawu rodzin copul z \hyperref[tbl-families]{Tabeli \ref*{tbl-families}} (niezależności, Gaussa, t-Studenta, BB1 oraz Gumbela wraz z rotacjami).
 
@@ -175,9 +175,30 @@ print(df.to_markdown(index=False))
 
 # Podstawowe pojęcia
 
+## Miary ryzyka
+
+W tej sekcji wprowadzamy miary ryzyka, które szacujemy na podstawie modelu. Niech $L = -r$ oznacza stratę portfela, gdzie $r$ to jego zwrot w danym horyzoncie.
+
+### Value at Risk
+
+$\text{VaR}_{1-\alpha}$ to kwantyl rzędu $1-\alpha$ rozkładu strat, czyli strata, która z prawdopodobieństwem $1-\alpha$ nie zostanie przekroczona:
+
+$$\text{VaR}_{1-\alpha} = \inf\{\ell \in \mathbb{R} : \mathbb{P}(L \le \ell) \ge 1-\alpha\}.$$
+
+Przekroczenie VaR zachodzi więc z prawdopodobieństwem $\alpha$. VaR nie mówi jednak nic o wielkości strat.
+
+### Expected Shortfall
+
+$\text{ES}_{1-\alpha}$ to oczekiwana strata pod warunkiem przekroczenia $\text{VaR}_{1-\alpha}$:
+
+$$\text{ES}_{1-\alpha} = \mathbb{E}\left[L \mid L \ge \text{VaR}_{1-\alpha}\right]$$
+
+ES uwzględnia kształt ogona, dlatego jest bardziej wrażliwy na skrajne straty niż VaR. W standardzie FRTB [@basel2019] ES na poziomie $97{,}5\%$ zastąpił VaR jako podstawę wymogu kapitałowego.
+
+
 ## Zwroty logarytmiczne
 
-Standardowym sposobem na przygotowanie notowań giełdowych do modelowania jest transformacja na zwroty logarytmiczne $r_i$:
+Standardowym sposobem na przygotowanie notowań giełdowych do modelowania jest transformacja na zwroty logarytmiczne $r_t$:
 
 $$r_t = \log\left(\frac{P_t}{P_{t-1}}\right),$$
 
@@ -187,7 +208,7 @@ Transformacja ta często pozwala uzyskać stacjonarność danych.
 
 ## Stacjonarność
 
-Dane stacjonarne charakteryzują się tym, że zarówno wariancja (zmienność) jak i wartość średnia są stałe w czasie. Jest ona typowym założeniem modeli szeregów czasowych. Formalnie mówimy, że szereg $r_t$ jest stacjonarny, jeżeli istnieją takie liczby $\mu$, $\sigma$ oraz funkcja $\gamma$, że dla każdego $t$:
+Dane stacjonarne charakteryzują się tym, że zarówno wariancja (zmienność), jak i wartość średnia są stałe w czasie. Jest ona typowym założeniem modeli szeregów czasowych. Formalnie mówimy, że szereg $r_t$ jest stacjonarny, jeżeli istnieją takie liczby $\mu$, $\sigma$ oraz funkcja $\gamma$, że dla każdego $t$:
 
 - $\mathbb{E}[r_t] = \mu$
 - $\operatorname{Var}(r_t) = \sigma^2 < \infty$
@@ -271,7 +292,7 @@ Hipotezy:
 
 ## Normalność
 
-Dane są normalne, jeżeli pochodzą z rodziny rozkładów normalnych. Ze względu na wygodne własności teoretyczne takich danych, przyjęcie założenia o normalności znacznie upraszcza modelowanie. Poprawna identyfikacja, czy dane pochodzą z rozkładu normalnego, jest kluczowa, ponieważ jego nieuzasadnione użycie grozi niedoszacowaniem prawdopodobieństwa ekstremalnych strat.
+Dane są normalne, jeżeli pochodzą z rodziny rozkładów normalnych $\mathcal{N}(\mu, \sigma^2)$. Ze względu na wygodne własności teoretyczne, przyjęcie założenia o normalności znacznie upraszcza modelowanie. Poprawna identyfikacja, czy dane pochodzą z tego rozkładu, jest kluczowa, ponieważ jego nieuzasadnione użycie grozi niedoszacowaniem prawdopodobieństwa ekstremalnych strat.
 
 ### Test Shapiro–Wilka
 
@@ -296,6 +317,20 @@ $$\mathrm{JB} = \frac{T}{6}\left(S^2 + \frac{(K-3)^2}{4}\right) \;\overset{H_0}{
 
 Dla rozkładu normalnego $S = 0$ oraz $K = 3$, więc duże wartości statystyki świadczą o odstępstwie od normalności.
 
+## Model GARCH
+
+Model GARCH($p$, $q$) rozszerza model ARCH o zależność wariancji warunkowej od jej własnych opóźnień. Dla reszt $\varepsilon_t = \sigma_t z_t$, gdzie $z_t \sim \text{i.i.d.}(0,1)$, wariancja warunkowa wyraża się wzorem:
+
+$$\sigma_t^2 = \omega + \sum_{i=1}^{p} \alpha_i\, \varepsilon_{t-i}^2 + \sum_{j=1}^{q} \beta_j\, \sigma_{t-j}^2,$$
+
+gdzie $\omega > 0$, $\alpha_i \ge 0$, $\beta_j \ge 0$. Składnik z $\alpha_i$ opisuje reakcję zmienności na ostatnie szoki, a składnik z $\beta_j$ mówi, jak długo się ona utrzymuje. Warunek $\sum_i \alpha_i + \sum_j \beta_j < 1$ zapewnia stacjonarność szeregu.
+
+Po dopasowaniu modelu wyznacza się standaryzowane reszty:
+
+$$\hat{z}_t = \frac{\varepsilon_t}{\hat{\sigma}_t},$$
+
+które w poprawnie wyspecyfikowanym modelu są pozbawione efektu ARCH. To właśnie je poddaje się dalszemu modelowaniu, tj. dopasowaniu rozkładów brzegowych i kopuły.
+
 ## Rozkład semiparametryczny
 
 Rozkład danych finansowych charakteryzuje się grubymi, najczęściej asymetrycznymi ogonami, które opisują występujące okresy bessy oraz hossy. Z tego też powodu niełatwo jest znaleźć rozkład, który poprawnie opisałby wykorzystywane dane. Przykładowo:
@@ -303,7 +338,7 @@ Rozkład danych finansowych charakteryzuje się grubymi, najczęściej asymetryc
 -   rozkład normalny - cienkie ogony,
 -   rozkład t-Studenta - symetryczne ogony,
 -   skośny rozkład t-Studenta - jednakowy indeks ogonów (taka sama asymptotyczna szybkość zanikania prawdopodobieństwa),
--   asymetryczny rozkład $\alpha$-stabilny- brak jawnej postaci funkcji gęstości i dystrybuanty, oraz nieskończona wariancja dla $\alpha<2$,
+-   asymetryczny rozkład $\alpha$-stabilny – brak jawnej postaci funkcji gęstości i dystrybuanty, oraz nieskończona wariancja dla $\alpha<2$,
 -   rozkład empiryczny - brak ekstrapolacji poza najgorszą/najlepszą obserwację w próbie.
 
 W związku z tym stosuje się metodę **analizy wartości ekstremalnych** (EVT, dział statystyki zajmujący się modelowaniem skrajnych odchyleń w rozkładach prawdopodobieństwa), jaką jest **Peaks Over Threshold** (POT). Polega ona na modelowaniu obserwacji przekraczających ustalony próg $u$, zamiast korzystać z maksimów/minimów obserwacji. W podejściu stosowanym dla finansowych szeregów czasowych metodę POT wykorzystuje się bezpośrednio do modelowania ogonów standaryzowanych reszt modelu GARCH [@mcneil2000].
@@ -354,10 +389,10 @@ W przypadku rynków finansowych poszczególne notowania są ze sobą często pow
 Modelowanie takich zależności określa **twierdzenie Sklara** [@aas2009] - dowolny wielowymiarowy rozkład łączny można zapisać przy pomocy jednowymiarowych dystrybuant brzegowych oraz **copuli**, która opisuje zależności między poszczególnymi zmiennymi:
 \begin{align*}
 F\left(x_1,\dots,x_n\right)&=\mathbb{P}\left[X_1\leq x_1,\dots,X_n\leq x_n\right]\\ &= \mathbb{P}\left[F_1\left(X_1\right)\leq F_1\left(x_1\right),\dots,F_n\left(X_n\right)\leq F_n\left(x_n\right)\right]\\ &= C\left(F_1\left(x_1\right),\dots,F_n\left(x_n\right)\right),
-\end{align*},
-gdzie $F_1,\dots,F_n$ są ciągłe (co gwanratuje jednoznaczność copuli C).
+\end{align*}
+gdzie $F_1,\dots,F_n$ są ciągłe (co gwarantuje jednoznaczność copuli $C$).
 
-**Copulą** nazywamy wielowymiarową dystrybuantę łącznego rozkładu prawdopodobieństwa, której wszystkie rozkłady brzegowe mają rozkład $U\left[0;1\right]$. Jej konstrukcja opiera się na zastosowaniu transformacji całkowo-probabilistycznej \newline $\left(Y=F(X) \sim U\left[0;1\right], \ F - \text{ciągła dystrybuanta zmiennej losowej } X\right)$. \newline Dodatkowo gęstość:
+**Copulą** nazywamy wielowymiarową dystrybuantę łącznego rozkładu prawdopodobieństwa, której wszystkie rozkłady brzegowe mają rozkład jednostajny $U\left[0;1\right]$. Jej konstrukcja opiera się na zastosowaniu transformacji całkowo-probabilistycznej \newline $\left(Y=F(X) \sim U\left[0;1\right], \ F - \text{ciągła dystrybuanta zmiennej losowej } X\right)$. \newline Dodatkowo gęstość:
 $$
 f(x_1,\dots,x_n)=c\left(F_1\left(x_1\right),\dots,F_n\left(x_n\right)\right)\cdot\prod_{i=1}^nf_i\left(x_i\right)
 $$
@@ -396,7 +431,7 @@ f\left(x,y,z\right)=f_X\left(x\right)f_Y\left(y\right)f_Z\left(z\right) &\cdot c
 
 - Poziom 1: copule $c_{XZ},c_{YZ}$ opisują bezpośrednią zależność odpowiednio między $X$ a $Z$ oraz $Y$ a $Z$,
 - $h$-funkcje $h_{X\mid Z}\left(u_x,u_z\right),h_{Y\mid Z}\left(u_y,u_z\right)$ odfiltrowują wspólną zależność od $Z$ (wyznaczają dystrybuanty warunkowe przy znanej wartości $Z$),
-- Interpretacja  $c_{XY \mid Z}$: opisuje zależność między $X$ a $Y$, uwzględniając ich zależności od $Z$. Ponieważ bezpośrednie zależności od $Z$ zostały ujęte w $c_{XZ}$ i $c_{YZ}$, warunkowanie uchwyca wyłącznie pozostałą zależność między $X$ a $Y$ (bez podwójnego uwzględniania zmiennej $Z$).
+- Interpretacja $c_{XY \mid Z}$: opisuje zależność między $X$ a $Y$, uwzględniając ich zależności od $Z$. Ponieważ bezpośrednie zależności od $Z$ zostały ujęte w $c_{XZ}$ i $c_{YZ}$, warunkowanie uchwyca wyłącznie pozostałą zależność między $X$ a $Y$ (bez podwójnego uwzględniania zmiennej $Z$).
 
 Wyróżnia się trzy struktury vine copuli:
 
@@ -411,7 +446,7 @@ W praktyce na rynku bardzo rzadko da się ułożyć aktywa w łańcuch bądź zn
 1. Dla każdego poziomu wyznaczamy macierz zależności (w naszym przypadku z użyciem bezwzględnej wartości estymatora \textbf{$\boldsymbol{\tau}$ Kendalla}, wyznaczanej na podstawie dystrybuant dla drzewa $k=1$ oraz poprzez $h$-funkcje dla $k\ge2$).
 2. Szukamy **maksymalnego drzewa rozpinającego** - podzbioru krawędzi spójnego, nieskierowanego grafu ważonego, który łączy wszystkie wierzchołki bez tworzenia cykli i ma największą możliwą sumę wag krawędzi.
 3. Kolejne drzewa budujemy łącząc ze sobą tylko pary krawędzi mające wspólny element z poprzedniego poziomu.
-3. W nowym drzewie wierzchołkami staja się krawędzie drzewa poprzedniego i łączymy tylko te, które współdzielą wspólny wierzchołek.
+4. W nowym drzewie wierzchołkami stają się krawędzie drzewa poprzedniego i łączymy tylko te, które współdzielą wspólny wierzchołek.
 
 \textbf{$\boldsymbol{\tau}$ Kendalla} - miara zależności monotonicznej między dwoma zmiennymi losowymi, przyjmująca wartości z przedziału $[-1;1]$. W kategorii funkcji copuli (dla rozkładów ciągłych) wyraża się wzorem:
 $$
@@ -422,7 +457,7 @@ Jednak rzeczywista copula $C$ nie jest znana, a $\tau$ wyznaczamy jeszcze przed 
 $$
 \hat{\tau} = \frac{n_c - n_d}{\binom{n}{2}},
 $$
-gdzie $n_c$ oznacza liczbę par zgodnych dni $(i,j)$ ($i < j$), dla których $(x_i - x_j)(y_i - y_j) > 0$, a $n_d$ - liczbę par niezgodnych ($(x_i - x_j)(y_i - y_j) < 0$). Wzór ten nie uwzględnia wartości powiązanych (remisów), jednak operując na rozkładach ciągłych prawdopodobieństwo ich uzyskania wynosi zero.
+gdzie $n_c$ oznacza liczbę par zgodnych dni $(i,j)$ ($i < j$), dla których $(x_i - x_j)(y_i - y_j) > 0$, a $n_d$ - liczbę par niezgodnych ($(x_i - x_j)(y_i - y_j) < 0$). Wzór ten nie uwzględnia wartości powiązanych (remisów), jednak, operując na rozkładach ciągłych, prawdopodobieństwo ich uzyskania wynosi zero.
 
 | Rodzina | Symetria | Zależność w ogonach | Rola w modelu |
 |:--------|:--------:|:-------------------:|:--------------|
@@ -455,7 +490,7 @@ $$
 \varepsilon^{(m)}_{i,T+h} = \sigma^{(m)}_{i,T+h} \cdot z^{(m)}_{i,T+h}\\
 r^{(m)}_{i,T+h} = \mu_i + \varepsilon^{(m)}_{i,T+h}
 \end{gather*}
-Gdy $T+h-a\leq T$, we wzorze na $\left(\sigma^{(m)}_{i,T+h}\right)^2$ występują znane wartości $\varepsilon_{i,T+h}$, można więc pominąć składnik $(m)$ informujący o numerze iteracji. Analogicznie, gdy $T+h-b\leq T$, to znamy wartości $\left(\sigma_{i,T+h-b}\right)^2$
+Gdy $T+h-a\leq T$, we wzorze na $\left(\sigma^{(m)}_{i,T+h}\right)^2$ występują znane wartości $\varepsilon_{i,T+h}$, można więc pominąć składnik $(m)$ informujący o numerze iteracji. Analogicznie, gdy $T+h-b\leq T$, to znamy wartości $\left(\sigma_{i,T+h-b}\right)^2$.
 4. Dla każdego aktywa sumujemy dzienne logarytmiczne stopy zwrotu:
 $$
 r^{(m)}_i = \sum_{j=1}^H r^{(m)}_{i,T+j} = \sum_{j=1}^H \left[\log\left(P^{(m)}_{i,T+j}\right)-\log\left(P^{(m)}_{i,T+j-1}\right)\right] = \log\left(P^{(m)}_{i,T+H}\right) - \log\left(P_{i,T}\right)
@@ -502,7 +537,7 @@ Ta sekcja poświęcona jest analizie statystycznej danych giełdowych oraz diagn
 W pierwszej kolejności przekształciliśmy dane na zwroty logarytmiczne.
 W \hyperref[tbl-pre-vol-statio]{Tabeli \ref*{tbl-pre-vol-statio}} znajdują się $p$-wartości testów stacjonarności. Wnioskujemy, że zwroty logarytmiczne są stacjonarne, co umożliwia dalsze modelowanie i analizę. Wykorzystywana przez nas implementacja testu KPSS ucina wartości powyżej $0.1$ do progu $0.1$, jednak przy przyjętym poziomie istotności nie wpływa to na interpretację wyników.
 
-\hyperref[tbl-pre-vol-autocorr]{Tabela \ref*{tbl-pre-vol-autocorr}} pokazuje, że dla większości aktywów występują autokorelacje. Jest to efekt niepożądany przy dalszym modelowaniu, jednak dodanie do równania średniej warunkowej (model Ar-GARCH) komponentu AR niskich rzędów nie poprawiło sytuacji. Ostatecznie, aby uniknąć ryzyka związanego z niestabilnością modeli wyższych rzędów, postanowiliśmy nie dodawać komponentu AR.
+\hyperref[tbl-pre-vol-autocorr]{Tabela \ref*{tbl-pre-vol-autocorr}} pokazuje, że dla większości aktywów występują autokorelacje. Jest to efekt niepożądany przy dalszym modelowaniu, jednak dodanie do równania średniej warunkowej (model AR-GARCH) komponentu AR niskich rzędów nie poprawiło sytuacji. Ostatecznie, aby uniknąć ryzyka związanego z niestabilnością modeli wyższych rzędów, postanowiliśmy nie dodawać komponentu AR.
 
 Na podstawie \hyperref[tbl-pre-vol-arch]{Tabeli \ref*{tbl-pre-vol-arch}} wnioskujemy, że wszystkie aktywa wykazują silne efekty ARCH, co uzasadnia przejście do modeli z rodziny GARCH w kolejnych etapach projektu. $p$-wartości zostały wyznaczone w dwóch wariantach testu i oba jednoznacznie wskazują na heteroskedastyczność.
 
@@ -512,7 +547,7 @@ Na podstawie \hyperref[tbl-pre-vol-arch]{Tabeli \ref*{tbl-pre-vol-arch}} wniosku
 #| output: asis
 
 def pval(x):
-  return r"${<}\,0.0001$" if x<0.0001 else f"${x:.4f}$"
+  return r"${<}\,0.0001$" if abs(x)<0.0001 else f"${x:.4f}$"
 
 #df_lb = model_result.test.pre_vol_statio.reset_index(names="Test")
 #(
@@ -563,7 +598,7 @@ print(df_lb.to_markdown(
 #df_lb = model_result.test.pre_vol_arch.reset_index(names="Test")
 #(
 #    GT(df_lb)
-#    .fmt_number(columns=model_result.test.pre_vol_arch.column#s.tolist(), decimals=4)
+#    .fmt_number(columns=model_result.test.pre_vol_arch.columns.tolist(), decimals=4)
 #)
 
 df_lb = model_result.test.pre_vol_arch
@@ -622,11 +657,11 @@ print(df_gpv.to_markdown(
   colalign=("left",)+("right",)*len(df_gpv.columns)))
 ```
 
-Analizując $p$-wartości parametrów modeli GARCH(1,1) w \hyperref[tbl-garch-pvals]{Tabeli \ref*{tbl-garch-pvals}} można zauważyć, że parametr $\beta$ jest istotny statystycznie dla każdego badanego aktywa. Oznacza to silne grupowanie się zmienności i istotną zależność bieżącej wariancji od jej wartości z poprzedniego dnia. Parametr $\alpha$ jest również istotny, za wyjątkiem Bitcoina (dla którego osiąga największą wartość) oraz złota. Może to być spowodowane przez słabą zależność zmienności tych aktywów od pojedynczych szoków lub przez niestabilność skoków, która zwiększa błąd standardowy estymatora (szczególnie w przypadku Bitcoina).
+Analizując $p$-wartości parametrów modeli GARCH(1,1) w \hyperref[tbl-garch-pvals]{Tabeli \ref*{tbl-garch-pvals}} można zauważyć, że parametr $\beta$ jest istotny statystycznie dla każdego badanego aktywa. Oznacza to silne grupowanie się zmienności i istotną zależność bieżącej wariancji od jej wartości z poprzedniego dnia. Parametr $\alpha$ jest również istotny, z wyjątkiem Bitcoina (dla którego osiąga największą wartość) oraz złota. Może to być spowodowane przez słabą zależność zmienności tych aktywów od pojedynczych szoków lub przez niestabilność skoków, która zwiększa błąd standardowy estymatora (szczególnie w przypadku Bitcoina).
 
-Parametr $\mu$ jest istotny statystycznie dla wszystkich ETF-ów akcyjnych (SPY, QQQ, XLP, XLV), natomiast nie ma podstaw do odrzucenia hipotezy zerowej o nieistotności dla złota oraz obligacji. Wynik ten dobrze odzwierciedla naturę badanych aktywów - rynek akcji wykazuje występowanie dryfu, podczas gdy aktywa defensywne cechują się wartością statystycznie nieodróżnialną od zera. W przypadku Bitcoina wartość jest nieznacznie poniżej poziomu istotności, co związane jest z jego wcześniej wspomnianą dużą zmiennością.
+Parametr $\mu$ jest istotny statystycznie dla wszystkich ETF-ów akcyjnych (SPY, QQQ, XLP, XLV), natomiast nie ma podstaw do odrzucenia hipotezy zerowej o nieistotności dla złota oraz obligacji. Wynik ten dobrze odzwierciedla naturę badanych aktywów. Rynek akcji wykazuje występowanie dryfu, podczas gdy aktywa defensywne cechują się wartością statystycznie nieodróżnialną od zera. W przypadku Bitcoina wartość jest nieznacznie poniżej poziomu istotności, co związane jest z jego wcześniej wspomnianą dużą zmiennością.
 
-Przekroczenie poziomu istotności przez $p$-wartości dla stałej $\omega$ dla  GLD jest związana z jednoczesnymi wysokimi wartościami zmienności oraz estymowaną wartością bliską zeru. W przypadku BTCUSD mamy do czynienia tylko z pierwszym, a TLT - drugim.
+Przekroczenie poziomu istotności przez $p$-wartości dla stałej $\omega$ w przypadku GLD jest związane z jednoczesnymi wysokimi wartościami zmienności oraz estymowaną wartością bliską zeru. W przypadku BTCUSD mamy do czynienia tylko z pierwszym, a dla TLT z tym drugim.
 
 ### Własności standaryzowanych reszt
 
@@ -638,9 +673,7 @@ Ciekawą obserwacją jest to, że standaryzowane reszty wykazują autokorelację
 
 Na podstawie \hyperref[tbl-normality]{Tabeli \ref*{tbl-normality}} wnioskujemy, że dane nie mają rozkładu normalnego. Niektóre z aktywów cechują silne asymetrie, inne posiadają ciężkie ogony. W związku z tym modelowanie standaryzowanych reszt będzie wymagało bardzo elastycznego podejścia.
 
-Podsumowując, poza autokorelacjami dla BTCUSD oraz TLT, udało nam się otrzymać dane będące w przybliżeniu niezależnymi o jednakowym rozkładzie. Dzięki temu możemy przejść do modelowania rozkładów poszczególnych aktywów.
-
-Podsumowując, poza autokorelacjami dla BTCUSD oraz TLT, otrzymane standaryzowane reszty są w przybliżeniu nieskorelowane liniowo oraz homoskedastyczne warunkowo, co uzasadnia ich traktowanie jako przybliżenie próby i.i.d. na kolejnych etapach.
+Podsumowując, poza autokorelacjami dla BTCUSD oraz TLT, otrzymane standaryzowane reszty są w przybliżeniu nieskorelowane liniowo oraz homoskedastyczne, co uzasadnia ich traktowanie jako przybliżenie próby i.i.d. na kolejnych etapach.
 
 ```{python}
 #| label: tbl-post-vol-statio
@@ -662,7 +695,6 @@ print(df_lb.to_markdown(
   colalign=("left",)+("right",)*len(df_lb.columns)))
 ```
 
-$<0.001$ ${<}\,0.001$
 
 ```{python}
 #| label: tbl-post-vol-autocorr
@@ -724,6 +756,7 @@ print(df_lb.to_markdown(
 
 df_lb = model_result.test.normality
 df_lb.index.name = "Miara"
+df_lb = df_lb.rename(index={"skewness": "skewnes"})
 
 for col in df_lb.columns:
   df_lb[col] = df_lb[col].map(pval)
@@ -764,7 +797,7 @@ print(df_dpar.to_markdown(
   colalign=("left",)+("right",)*len(df_dpar.columns)))
 ```
 
-Parametr $\xi<0$ oznacza ograniczony ogon nadwyżek - w przypadku górnego ogona odpowiada to skończonego maksimum, a dla dolnego - skończone minimum. \hyperref[tbl-dist-params]{Tabela \ref*{tbl-dist-params}} wskazuje taki charakter ogonów dla większości aktywów, z wyjątkiem Bitcoina oraz dolnego ogona dla złota. W tych przypadkach $\xi>0$ - ogon jest ciężki i nieograniczony, co zwiększa zarówno prawdopodobieństwo wystąpienia ekstremalnych odchyleń, jak i ich potencjalną skalę. Wartości w wierszach $q_l$ oraz $q_u$ są jednakowe we wszystkich kolumnach i bliskie ustalonym z góry progom (drobna różnica wynika z indeksowania kwantyli empirycznych), ponieważ progi ogonów zostały z góry ustalone na 5% oraz 95%. Różne wartości $\sigma_l$ i $\sigma_u$ dla poszczególnych aktywów potwierdzają występowanie asymetrii w ogonach.
+Parametr $\xi<0$ oznacza ograniczony ogon nadwyżek - w przypadku górnego ogona odpowiada to skończonemu maksimum, a dla dolnego – skończonemu minimum. \hyperref[tbl-dist-params]{Tabela \ref*{tbl-dist-params}} wskazuje taki charakter ogonów dla większości aktywów, z wyjątkiem Bitcoina oraz dolnego ogona dla złota. W tych przypadkach $\xi>0$ - ogon jest ciężki i nieograniczony, co zwiększa zarówno prawdopodobieństwo wystąpienia ekstremalnych odchyleń, jak i ich potencjalną skalę. Wartości w wierszach $q_l$ oraz $q_u$ są jednakowe we wszystkich kolumnach i bliskie ustalonym z góry progom (drobna różnica wynika z indeksowania kwantyli empirycznych), ponieważ progi ogonów zostały z góry ustalone na 5% oraz 95%. Różne wartości $\sigma_l$ i $\sigma_u$ dla poszczególnych aktywów potwierdzają występowanie asymetrii w ogonach.
 
 \newpage
 
@@ -806,15 +839,9 @@ print(df_cop.to_markdown(
 print(r"\endgroup")
 ```
 
-W pierwszym drzewie w \hyperref[tbl-copula]{Tabeli \ref*{tbl-copula}} centralnym węzłem jest SPY (najsilniejsze zależności z pozostałymi aktywami). Przez to poziom ten przyjmuje kształt charakterystyczny dla struktury C-vine. Wybór modelu R-vine pozostaje jednak uzasadniony, gdyż nie narzuca on takiego układu w kolejnych drzewach ani w innych oknach czasowych. Dominuje tu symetryczna rodzina t-Studenta, ale występują również BB1 obrócona o 180 stopni dla pary XLV-SPY (odzwierciedlająca silniejsze jednoczesne spadki w trakcie bessy niż wzrosty w trakcie hossy) oraz Gumbela obrócona o 270 stopni dla pary TLT-SPY (silny wzrost TLT przy gwałtownym spadku SPY). Odzwierciedla to zjawisko flight-to-quality - podczas spadków na giełdzie kapitał "ucieka" do bezpiecznych obligacji skarbowych, które zapewniają mniejsze ryzyko kosztem mniejszego zysku. Bitcoin w obu drzewach okazuje się niezależny od sparowanych z nim aktywów. Na drugim poziomie, po uwzględnieniu wpływu SPY (za wyjątkiem Bitcoina, który opiera się na GLD), siła zależności wyraźnie maleje, a wartość bezwzględna estymowanego $\tau$ nie przekracza $0.2$.
+W pierwszym drzewie w \hyperref[tbl-copula]{Tabeli \ref*{tbl-copula}} centralnym węzłem jest SPY (najsilniejsze zależności z pozostałymi aktywami). Przez to poziom ten przyjmuje kształt charakterystyczny dla struktury C-vine. Wybór modelu R-vine pozostaje jednak uzasadniony, gdyż nie narzuca on takiego układu w kolejnych drzewach ani w innych oknach czasowych. Dominuje tu symetryczna rodzina t-Studenta, ale występują również BB1 obrócona o 180 stopni dla pary XLV-SPY (odzwierciedlająca silniejsze jednoczesne spadki w trakcie bessy niż wzrosty w trakcie hossy) oraz Gumbela obrócona o 270 stopni dla pary TLT-SPY (silny wzrost TLT przy gwałtownym spadku SPY). Odzwierciedla to zjawisko flight-to-quality - podczas spadków na giełdzie kapitał "ucieka" do bezpiecznych obligacji skarbowych, które zapewniają mniejsze ryzyko kosztem mniejszego zysku. Bitcoin w obu drzewach okazuje się niezależny od sparowanych z nim aktywów. Na drugim poziomie, po uwzględnieniu wpływu SPY (z wyjątkiem Bitcoina, który opiera się na GLD), siła zależności wyraźnie maleje, a wartość bezwzględna estymowanego $\tau$ nie przekracza $0.2$.
 
-## Testy wsteczne
-
-Testy wsteczne przeprowadzamy, dopasowując model na 1000-dniowym oknie kroczącym. W przypadku 1-dniowego $\text{VaR}$ przesuwamy je o 1 dzień i rekalibrujemy model, a analogicznie dla 10-dniowego $\text{VaR}$ przesuwamy je o 10 dni i ponownie dokonujemy rekalibracji. Dzięki temu uzyskujemy w przybliżeniu niezależne zwroty.
-
-\newpage
-
-### Wyniki miar ryzyka
+## Przykładowe wyniki miar ryzyka
 
 ```{python}
 #| label: tbl-forecast
@@ -841,9 +868,16 @@ print(df_risk.to_markdown(
 
 W ostatnim 10-dniowym oknie prognozy (\hyperref[tbl-forecast]{Tabela \ref*{tbl-forecast}}) rzeczywista stopa zwrotu wyniosła $-6.39\%$. Wartość ta przekroczyła próg $\text{VaR}_{97.5\%}$, ale zmieściła się w bardziej konserwatywnym ograniczeniu $\text{VaR}_{99\%}$. Okazała się ona również wyższa od prognozowanych ES (co oznacza mniejszą stratę), co pokazuje, że jej skala nie osiągnęła średniej skrajnej straty.
 
-### Analiza statystyczna przekroczeń $VaR$
 
-Jak widać w Tabelach \ref{tbl-tend-var-pvals} oraz \ref{tbl-oned-var-pvals}, zarówno dla 10-dniowych, jak i 1-dniowych $\text{VaR}$ nie mamy podstaw, by uznać wyznaczone przez model miary ryzyka za nieodpowiednie. Uzyskane $p$-wartości dla horyzontów 1 i 10-dniowego nie dają podstaw do odrzucenia hipotezy zerowej ani dla poziomu $99\%$, ani $97.5\%$.
+## Testy wsteczne
+
+Testy wsteczne przeprowadzamy, dopasowując model na 1000-dniowym oknie kroczącym. W przypadku 1-dniowego $\text{VaR}$ przesuwamy je o 1 dzień i rekalibrujemy model, a analogicznie dla 10-dniowego $\text{VaR}$ przesuwamy je o 10 dni i ponownie dokonujemy rekalibracji. Dzięki temu uzyskujemy w przybliżeniu niezależne zwroty.
+
+
+
+### Analiza statystyczna przekroczeń $\text{VaR}$
+
+Jak widać w Tabelach \hyperref[tbl-tend-var-pvals]{\ref*{tbl-tend-var-pvals}} oraz \hyperref[tbl-oned-var-pvals]{\ref*{tbl-oned-var-pvals}}, zarówno dla 10-dniowych, jak i 1-dniowych $\text{VaR}$ nie mamy podstaw, by uznać wyznaczone przez model miary ryzyka za nieodpowiednie. Uzyskane $p$-wartości dla horyzontów 1 i 10-dniowego nie dają podstaw do odrzucenia hipotezy zerowej ani dla poziomu $99\%$, ani $97.5\%$.
 
 ```{python}
 #| label: tbl-tend-var-pvals
@@ -855,7 +889,7 @@ df = backtest_result_10d.back_metrics_result.var_pvals.reset_index(drop=True)
 df.columns = ["0.975", "0.99"]
 for col in df.columns:
   df[col] = df[col].map(pval)
-df["VaR"] = r"$p\text{-value}$"
+df["VaR"] = r"$p$-wartość"
 df = df[["VaR", "0.975", "0.99"]]
 
 #(
@@ -876,7 +910,7 @@ df = backtest_result.back_metrics_result.var_pvals.reset_index(drop=True)
 df.columns = ["0.975", "0.99"]
 for col in df.columns:
   df[col] = df[col].map(pval)
-df["VaR"] = r"$p\text{-value}$"
+df["VaR"] = r"$p$-wartość"
 df = df[["VaR", "0.975", "0.99"]]
 
 #(
@@ -908,7 +942,7 @@ Przeprowadzona analiza wybranego portfela wykazała, że modele GARCH(1,1) skute
 
 Należy jednak uwzględnić ograniczenia modelu oraz założenia upraszczające:
 
-- **Jednolity horyzont ryzyka**: przyjęto stały horyzont 10-dniowy dla wszystkich aktywów, gdy w rzeczywistości różne klasy aktywów podlegają zróżnicowanym horyzontom płynności,
+- **Jednolity horyzont ryzyka**: przyjęto 1 i 10-dniowe horyzonty czasowe, gdy w rzeczywistości różne klasy aktywów podlegają zróżnicowanym horyzontom płynności,
 - **Uproszczona dynamika szeregu**: pozostawienie autokorelacji reszt dla BTCUSD oraz TLT,
 - **Stałe, równe wagi w portfelu**,
 - **Brak kosztów transakcyjnych**,
@@ -916,6 +950,15 @@ Należy jednak uwzględnić ograniczenia modelu oraz założenia upraszczające:
 - **Ograniczony zbiór rodzin copul**: wynikający z potrzeby zmniejszenia złożoności obliczeniowej.
 
 \newpage
+
+# Użycie AI
+
+Podczas prac nad projektem AI zostało wykorzystane w następującym zakresie:
+
+- konsultacja w sprawie wyboru narzędzi programistycznych
+- weryfikacja poprawności kodu
+- pomoc w redakcji tekstu i zapisu matematycznego
+
 
 # Bibliografia
 
