@@ -12,6 +12,7 @@ format:
   pdf:
     fig-format: pdf
     fig-pos: "H"
+    tbl-pos: "H"
     fontsize: 12pt
     tbl-cap-location: top
     fig-cap-location: bottom
@@ -66,6 +67,8 @@ with pickle_path.open("rb") as f:
     model_lastdays_result: ModelResult = pickle.load(f)
 ```
 
+\newpage
+
 # Wstęp
 
 ## Motywacja
@@ -91,6 +94,7 @@ Aktywa użyte do budowy modelu znajdują się w \hyperref[tbl-assets]{Tabeli \re
 ```{python}
 #| label: tbl-assets
 #| tbl-cap: "Tickery oraz opisy aktywów wchodzących w skład testowego portfela"
+#| output: asis
 import pandas as pd
 from great_tables import GT
 
@@ -105,10 +109,69 @@ assets_info = {
 }
 
 df = pd.DataFrame(list(assets_info.items()), columns=["Ticker", "Aktywo/Sektor"])
-GT(df)
+#GT(df)
+
+print(df.to_markdown(index=False))
 ```
 
+\newpage
+
 # Przegląd literatury
+
+# Przegląd literatury
+
+## Standardy i dokumenty regulacyjne
+
+**BCBS (2019).** *Minimum capital requirements for market risk* (d457) [@basel2019]
+
+- **Modele i podejście:** zastąpienie VaR 99% przez ES 97.5% w modelach wewnętrznych, horyzonty płynności od 10 do 120 dni.
+- **Jakość i weryfikacja:** backtesting VaR (99% i 97.5%) względem rzeczywistego i hipotetycznego P&L oraz test P&L attribution.
+- **Najlepszy vs najgorszy:** ES (uwzględnia wielkość strat w ogonie) vs VaR (nie uwzględnia wielkości strat poza kwantylem).
+- **Ciekawy wniosek:** mimo że ES jest skuteczniejszy w opisie ogonów, do jego interpretacji i walidacji konieczny jest VaR.
+- **Wykorzystanie w projekcie:**
+    - wyznaczanie VaR i ES (na poziomach 97.5% oraz 99%),
+    - horyzont 10 dni (bazowy horyzont płynności)
+    - testy wsteczne inspirowane limitem FRTB
+
+## Metodologia zmienności warunkowej i teorii wartości ekstremalnych
+
+**McNeil, A. J., i Frey, R. (2000).** *Estimation of tail-related risk measures for heteroscedastic financial time series: An extreme value approach* [@mcneil2000]
+
+- **Modele i podejście:** dwuetapowa metoda – filtracja AR-GARCH, a następnie dopasowanie GPD do ogonów reszt w celu wyznaczenia warunkowego VaR i ES.
+- **Jakość i weryfikacja:** backtesting liczby przekroczeń VaR oraz testy reszt przekroczeń ES na danych giełdowych i walutowych.
+- **Najlepszy vs najgorszy:** GARCH-EVT (radzi sobie z ciężkimi ogonami) vs GARCH z rozkładem normalnym innowacji (najgorszy w ogonach); GARCH-t plasuje się pośrodku.
+- **Ciekawy wniosek:** EVT zakłada w przybliżeniu niezależne obserwacje, więc wymaga wcześniejszego usunięcia skupień zmienności przez GARCH.
+- **Wykorzystanie w projekcie:**
+    - filtracja zmienności modelem GARCH(1,1) i weryfikacja własności standaryzowanych reszt (test Ljunga–Boxa na resztach oraz test Engle'a na efekt ARCH),
+    - dopasowanie uogólnionego rozkładu Pareto (GPD) do dolnego i górnego ogona standaryzowanych reszt w ramach rozkładu semiparametrycznego.
+
+## Metodologia copul
+
+**Embrechts, P., McNeil, A. J., i Straumann, D. (2002).** *Correlation and dependence in risk management: Properties and pitfalls* [@embrechts2002]
+
+- **Modele i podejście:** praca teoretyczna i przeglądowa – pułapki korelacji liniowej, miary zależności (Kendalla, Spearmana), copule oraz zależność ogonowa (Gaussa vs t-Studenta).
+- **Jakość i weryfikacja:** praca teoretyczna, bez empirycznej weryfikacji i testów dopasowania.
+- **Najlepszy vs najgorszy:** copula t-Studenta (dodatnia zależność ogonowa) vs copula Gaussa (brak asymptotycznej zależności ogonowej).
+- **Ciekawy wniosek:** korelacja liniowa nie opisuje pełnej zależności, a copule oddzielają strukturę zależności od rozkładów brzegowych.
+- **Wykorzystanie w projekcie:**
+    - punkt wyjścia do zastosowania copul zamiast korelacji liniowej do modelowania zależności między standaryzowanymi resztami,
+    - symulacyjne wyznaczanie 10-dniowego ES portfela (symulacja ścieżek Monte Carlo, a nie skalowanie pierwiastkiem z czasu).
+
+**Joe, H. (2014).** *Dependence Modeling with Copulas* [@joe2014]
+
+- **Zakres:** obszerna monografia poświęcona teorii modelowania zależności oraz szczegółowym własnościom poszczególnych rodzin copul (symetria, zależność w ogonach, rotacje, rodziny dwuparametrowe).
+- **Charakter i ograniczenia:** pozycja wyczerpująca merytorycznie, ale za bardzo formalna – mało przystępna jako bezpośrednie źródło do praktycznej konstrukcji modelu wielowymiarowego.
+- **Wykorzystanie w projekcie:**
+    - główne źródło opisu i doboru zestawu rodzin copul z \hyperref[tbl-families]{Tabeli \ref*{tbl-families}} (niezależności, Gaussa, t-Studenta, BB1 oraz Gumbela wraz z rotacjami).
+
+**Aas, K., Czado, C., Frigessi, A., i Bakken, H. (2009).** *Pair-copula constructions of multiple dependence* [@aas2009]
+
+- **Modele i podejście:** dekompozycja wielowymiarowego rozkładu łącznego na sekwencję copul dwuwymiarowych (*pair-copula constructions*, vine copule) z wykorzystaniem twierdzenia Sklara i rekurencyjnych $h$-funkcji.
+- **Ciekawy wniosek:** pozwala uniknąć sztywnych założeń klasycznych copul wielowymiarowych i stanowi bardziej przystępne od monografii Joe [@joe2014] wprowadzenie do praktycznej budowy modelu zależności.
+- **Wykorzystanie w projekcie:**
+    - podstawa implementacji struktury R-vine copuli (dobór drzew na podstawie $|\hat{\tau}|$ Kendalla oraz wyznaczanie dystrybuant warunkowych z użyciem $h$-funkcji).
+
+\newpage
 
 # Podstawowe pojęcia
 
@@ -271,8 +334,6 @@ gdzie $\sigma=\beta(u)>0$, $u$ ustalone, a $y$ spełnia warunek $y \ge 0$ dla $\
 
 Aby poprawnie opisać rozkład reszt, zbudowano rozkład **semiparametryczny**, łączący podejście parametryczne i nieparametryczne. Po ustaleniu progów kwantylowych $q_l,q_u\in(0;1)$ oraz odpowiadających im wartości $v_l,v_u$, skorzystano z wcześniej przytoczonego twierdzenia i dopasowano parametrycznie ogony dolny dla $x<v_l$ oraz górny dla $x>v_u$. Są one dopasowywane oddzielnie tak, aby móc uwzględnić ich poprzednio wspomnianą asymetryczność. Centralna część jest przybliżana nieparametrycznie znormalizowanym histogramem, co pozwala uwzględnić historyczne zachowanie reszt. Szerokość przedziałów określono na podstawie **zasady Freedmana-Diaconisa**: $h=2\frac{\text{IQR(x)}}{\sqrt[3]{n}}$.
 
-\newpage
-
 ::: {#rys-xlpfig}
 ```{python}
 model_result.fig.multi["XLP"]
@@ -363,31 +424,15 @@ $$
 $$
 gdzie $n_c$ oznacza liczbę par zgodnych dni $(i,j)$ ($i < j$), dla których $(x_i - x_j)(y_i - y_j) > 0$, a $n_d$ - liczbę par niezgodnych ($(x_i - x_j)(y_i - y_j) < 0$). Wzór ten nie uwzględnia wartości powiązanych (remisów), jednak operując na rozkładach ciągłych prawdopodobieństwo ich uzyskania wynosi zero.
 
-:::{#tbl-families}
-```{=latex}
-\begin{center}
-\small
-\renewcommand{\arraystretch}{1.2}
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{l c >{\centering\arraybackslash}p{2.8cm} >{\raggedright\arraybackslash}p{6.5cm}}
-\toprule
-Rodzina & Symetria & Zależność w ogonach & Rola w modelu \\
-\midrule
-Niezależności & - & Brak & Upraszcza model, gdy dana para nie wykazuje istotnej zależności \\
-\addlinespace[4pt]
-Gaussa & Symetryczna & Brak & Oddaje liniowe zależności w normalnych (nieekstremalnych) warunkach rynkowych \\
-\addlinespace[4pt]
-t-Studenta & Symetryczna & Dolny i górny (jednakowe) &  Modeluje jednoczesne skrajne obserwacje w obu kierunkach \\
-\addlinespace[4pt]
-BB1 & Asymetryczna & Dolny i górny (różne siły) & Dwuparametrowa, pozwala odwzorowować różne siły zależności podczas bessy i hossy \\
-\addlinespace[4pt]
-Gumbela & Asymetryczna & Górny (przy rotacji: jeden wybrany ogon) & Modeluje silne zależności wyłącznie w jednym ekstremum \\
-\bottomrule
-\end{tabular}
-\end{center}
-```
-Przegląd rodzin copul wybranych do projektu
-:::
+| Rodzina | Symetria | Zależność w ogonach | Rola w modelu |
+|:--------|:--------:|:-------------------:|:--------------|
+| Niezależności | – | Brak | Upraszcza model, gdy dana para nie wykazuje istotnej zależności |
+| Gaussa | Symetryczna | Brak | Oddaje liniowe zależności w normalnych (nieekstremalnych) warunkach rynkowych |
+| t-Studenta | Symetryczna | Dolny i górny (jednakowe) | Modeluje jednoczesne skrajne obserwacje w obu kierunkach |
+| BB1 | Asymetryczna | Dolny i górny (różne siły) | Dwuparametrowa, pozwala odwzorowować różne siły zależności podczas bessy i hossy |
+| Gumbela | Asymetryczna | Górny (przy rotacji: jeden wybrany ogon) | Modeluje silne zależności wyłącznie w jednym ekstremum |
+
+: Przegląd rodzin copul wybranych do projektu {#tbl-families tbl-colwidths="[18,17,22,43]"}
 
 \hyperref[tbl-families]{Tabela \ref*{tbl-families}} zawiera opisy rodzin copul wykorzystywanych w projekcie [@joe2014]. W literaturze jest ich znacznie więcej, jednak z uwagi na ograniczenie złożoności obliczeniowej wybór zawężono do zestawu, który pozwoli jak najwierniej odwzorować rzeczywiste zachowania rynku. Dopuszczalne są również rotacje (90, 180 oraz 270 stopni), umożliwiające uchwycenie zależności w dolnych ogonach oraz zależności ujemne. Dla danej pary aktywów rodzina dobierana jest na podstawie kryterium BIC.
 
@@ -464,34 +509,72 @@ Na podstawie \hyperref[tbl-pre-vol-arch]{Tabeli \ref*{tbl-pre-vol-arch}} wniosku
 ```{python}
 #| label: tbl-pre-vol-statio
 #| tbl-cap: "$p$-wartości testów stacjonarności KPSS, PP i ADF dla zwrotów logarytmicznych"
+#| output: asis
 
-df_lb = model_result.test.pre_vol_statio.reset_index(names="Test")
-(
-    GT(df_lb)
-    .fmt_number(columns=model_result.test.pre_vol_statio.columns.tolist(), decimals=4)
-)
+def pval(x):
+  return r"${<}\,0.0001$" if x<0.0001 else f"${x:.4f}$"
+
+#df_lb = model_result.test.pre_vol_statio.reset_index(names="Test")
+#(
+#    GT(df_lb)
+#    .fmt_number(columns=model_result.test.pre_vol_statio.columns.tolist(), decimals=4)
+#)
+
+df_lb = model_result.test.pre_vol_statio
+df_lb.index.name = "Test"
+
+for col in df_lb.columns:
+  df_lb[col] = df_lb[col].map(pval)
+
+print(df_lb.to_markdown(
+  disable_numparse=True,
+  colalign=("left",)+("right",)*len(df_lb.columns)))
 ```
 
 ```{python}
 #| label: tbl-pre-vol-autocorr
 #| tbl-cap: "$p$-wartości testów autokorelacji Ljunga–Boxa dla zwrotów logarytmicznych"
+#| tbl-colwidths: [14.6, 12.2, 12.2, 12.2, 12.2, 12.2, 12.2, 12.2]
+#| output: asis
 
-df_lb = model_result.test.pre_vol_autocorr.reset_index(names="Test")
-(
-    GT(df_lb)
-    .fmt_number(columns=model_result.test.pre_vol_autocorr.columns.tolist(), decimals=4)
-)
+#df_lb = model_result.test.pre_vol_autocorr.reset_index(names="Test")
+#(
+#    GT(df_lb)
+#    .fmt_number(columns=model_result.test.pre_vol_autocorr.columns.tolist(), decimals=4)
+#)
+
+df_lb = model_result.test.pre_vol_autocorr
+df_lb.index.name = "Test"
+
+for col in df_lb.columns:
+  df_lb[col] = df_lb[col].map(pval)
+
+print(df_lb.to_markdown(
+  disable_numparse=True,
+  colalign=("left",)+("right",)*len(df_lb.columns)))
 ```
 
 ```{python}
 #| label: tbl-pre-vol-arch
 #| tbl-cap: "$p$-wartości testów efektów ARCH Engle'a dla zwrotów logarytmicznych"
+#| tbl-colwidths: [13.9, 12.3, 12.3, 12.3, 12.3, 12.3, 12.3, 12.3]
+#| output: asis
 
-df_lb = model_result.test.pre_vol_arch.reset_index(names="Test")
-(
-    GT(df_lb)
-    .fmt_number(columns=model_result.test.pre_vol_arch.columns.tolist(), decimals=4)
-)
+#df_lb = model_result.test.pre_vol_arch.reset_index(names="Test")
+#(
+#    GT(df_lb)
+#    .fmt_number(columns=model_result.test.pre_vol_arch.column#s.tolist(), decimals=4)
+#)
+
+df_lb = model_result.test.pre_vol_arch
+df_lb.index.name = "Test"
+
+for col in df_lb.columns:
+  df_lb[col] = df_lb[col].map(pval)
+
+print(df_lb.to_markdown(
+  disable_numparse=True,
+  colalign=("left",)+("right",)*len(df_lb.columns)))
 ```
 
 ### Dopasowanie modeli GARCH
@@ -525,10 +608,8 @@ Suma $\alpha+\beta$ jest związana z trwałością szoków zmienności modelu - 
 ```{python}
 #| label: tbl-garch-pvals
 #| tbl-cap: "$p$-wartości parametrów modeli GARCH(1,1)"
+#| tbl-colwidths: [16, 12, 12, 12, 12, 12, 12, 12]
 #| output: asis
-
-def pval(x):
-  return r"$<0.0001$" if x<0.0001 else f"${x:.4f}$"
 
 df_gpv = model_result.garch.pvals.rename(index=garch_labels)
 df_gpv.index.name = "Parametr"
@@ -564,42 +645,94 @@ Podsumowując, poza autokorelacjami dla BTCUSD oraz TLT, otrzymane standaryzowan
 ```{python}
 #| label: tbl-post-vol-statio
 #| tbl-cap: "$p$-wartości testów stacjonarności KPSS, PP i ADF dla standaryzowanych reszt"
+#| tbl-colwidths: [14.6, 12.2, 12.2, 12.2, 12.2, 12.2, 12.2, 12.2]
+#| output: asis
 
-df_lb = model_result.test.post_vol_statio.reset_index(names="Test")
-df_lb
+#df_lb = model_result.test.post_vol_statio.reset_index(names="Test")
+#df_lb
+
+df_lb = model_result.test.post_vol_statio
+df_lb.index.name = "Test"
+
+for col in df_lb.columns:
+  df_lb[col] = df_lb[col].map(pval)
+
+print(df_lb.to_markdown(
+  disable_numparse=True,
+  colalign=("left",)+("right",)*len(df_lb.columns)))
 ```
+
+$<0.001$ ${<}\,0.001$
 
 ```{python}
 #| label: tbl-post-vol-autocorr
 #| tbl-cap: "$p$-wartości testów autokorelacji Ljunga–Boxa dla standaryzowanych reszt"
+#| tbl-colwidths: [14.6, 12.2, 12.2, 12.2, 12.2, 12.2, 12.2, 12.2]
+#| output: asis
 
-df_lb = model_result.test.post_vol_autocorr.reset_index(names="Test")
-(
-    GT(df_lb)
-    .fmt_number(columns=model_result.test.post_vol_autocorr.columns.tolist(), decimals=4)
-)
+#df_lb = model_result.test.post_vol_autocorr.reset_index(names="Test")
+#(
+#    GT(df_lb)
+#    .fmt_number(columns=model_result.test.post_vol_autocorr.columns.tolist(), decimals=4)
+#)
+
+df_lb = model_result.test.post_vol_autocorr
+df_lb.index.name = "Test"
+
+for col in df_lb.columns:
+  df_lb[col] = df_lb[col].map(pval)
+
+print(df_lb.to_markdown(
+  disable_numparse=True,
+  colalign=("left",)+("right",)*len(df_lb.columns)))
 ```
 
 ```{python}
 #| label: tbl-post-vol-arch
 #| tbl-cap: "$p$-wartości testów efektów ARCH Engle'a dla standaryzowanych reszt"
+#| output: asis
 
-df_lb = model_result.test.post_vol_arch.reset_index(names="Test")
-(
-    GT(df_lb)
-    .fmt_number(columns=model_result.test.post_vol_arch.columns.tolist(), decimals=4)
-)
+#df_lb = model_result.test.post_vol_arch.reset_index(names="Test")
+#(
+#    GT(df_lb)
+#    .fmt_number(columns=model_result.test.post_vol_arch.columns.tolist(), decimals=4)
+#)
+
+df_lb = model_result.test.post_vol_arch
+df_lb.index.name = "Test"
+
+for col in df_lb.columns:
+  df_lb[col] = df_lb[col].map(pval)
+
+print(df_lb.to_markdown(
+  disable_numparse=True,
+  colalign=("left",)+("right",)*len(df_lb.columns)))
 ```
+
+\newpage
 
 ```{python}
 #| label: tbl-normality
 #| tbl-cap: "$p$-wartości testów normalności Jarque–Bera i Shapiro–Wilka oraz próbkowe skośność i kurtoza dla standaryzowanych reszt"
+#| output: asis
 
-df_lb = model_result.test.normality.reset_index(names="Test")
-(
-    GT(df_lb)
-    .fmt_number(columns=model_result.test.normality.columns.tolist(), decimals=4)
-)
+#df_lb = model_result.test.normality.reset_index(names="Test")
+#(
+#    GT(df_lb)
+#    .fmt_number(columns=model_result.test.normality.columns.tolist(), decimals=4)
+#)
+
+df_lb = model_result.test.normality
+df_lb.index.name = "Miara"
+
+for col in df_lb.columns:
+  df_lb[col] = df_lb[col].map(pval)
+
+print(r"\begingroup\footnotesize\setlength{\tabcolsep}{3pt}")
+print(df_lb.to_markdown(
+  disable_numparse=True,
+  colalign=("left",)+("right",)*len(df_lb.columns)))
+print(r"\endgroup")
 ```
 
 ### Rozkłady semiparametryczne
@@ -632,6 +765,8 @@ print(df_dpar.to_markdown(
 ```
 
 Parametr $\xi<0$ oznacza ograniczony ogon nadwyżek - w przypadku górnego ogona odpowiada to skończonego maksimum, a dla dolnego - skończone minimum. \hyperref[tbl-dist-params]{Tabela \ref*{tbl-dist-params}} wskazuje taki charakter ogonów dla większości aktywów, z wyjątkiem Bitcoina oraz dolnego ogona dla złota. W tych przypadkach $\xi>0$ - ogon jest ciężki i nieograniczony, co zwiększa zarówno prawdopodobieństwo wystąpienia ekstremalnych odchyleń, jak i ich potencjalną skalę. Wartości w wierszach $q_l$ oraz $q_u$ są jednakowe we wszystkich kolumnach i bliskie ustalonym z góry progom (drobna różnica wynika z indeksowania kwantyli empirycznych), ponieważ progi ogonów zostały z góry ustalone na 5% oraz 95%. Różne wartości $\sigma_l$ i $\sigma_u$ dla poszczególnych aktywów potwierdzają występowanie asymetrii w ogonach.
+
+\newpage
 
 ### Copula
 
@@ -677,6 +812,8 @@ W pierwszym drzewie w \hyperref[tbl-copula]{Tabeli \ref*{tbl-copula}} centralnym
 
 Testy wsteczne przeprowadzamy, dopasowując model na 1000-dniowym oknie kroczącym. W przypadku 1-dniowego $\text{VaR}$ przesuwamy je o 1 dzień i rekalibrujemy model, a analogicznie dla 10-dniowego $\text{VaR}$ przesuwamy je o 10 dni i ponownie dokonujemy rekalibracji. Dzięki temu uzyskujemy w przybliżeniu niezależne zwroty.
 
+\newpage
+
 ### Wyniki miar ryzyka
 
 ```{python}
@@ -706,45 +843,51 @@ W ostatnim 10-dniowym oknie prognozy (\hyperref[tbl-forecast]{Tabela \ref*{tbl-f
 
 ### Analiza statystyczna przekroczeń $VaR$
 
-Jak widać w Tabelach \ref{tbl-tend-var-pvals} oraz \ref{tbl-oned-var-pvals}, zarówno dla 10-dniowych, jak i 1-dniowych $\text{VaR}$ nie mamy podstaw, by uznać wyznaczone przez model miary ryzyka za nieodpowiednie. Uzyskane $p$-wartości nie dają podstaw do odrzucenia hipotezy zerowej ani dla poziomu $99\%$, ani $97.5\%$.
+Jak widać w Tabelach \ref{tbl-tend-var-pvals} oraz \ref{tbl-oned-var-pvals}, zarówno dla 10-dniowych, jak i 1-dniowych $\text{VaR}$ nie mamy podstaw, by uznać wyznaczone przez model miary ryzyka za nieodpowiednie. Uzyskane $p$-wartości dla horyzontów 1 i 10-dniowego nie dają podstaw do odrzucenia hipotezy zerowej ani dla poziomu $99\%$, ani $97.5\%$.
 
 ```{python}
 #| label: tbl-tend-var-pvals
 #| tbl-cap: "$p$-wartości testów zgodności 10-dniowych poziomów VaR"
+#| output: asis
 
-df = (
-    backtest_result_10d.back_metrics_result.var_pvals
-    .reset_index(drop=True)
-    .copy()
-)
+df = backtest_result_10d.back_metrics_result.var_pvals.reset_index(drop=True)
+
 df.columns = ["0.975", "0.99"]
-df["VaR"] = "pval"
+for col in df.columns:
+  df[col] = df[col].map(pval)
+df["VaR"] = r"$p\text{-value}$"
 df = df[["VaR", "0.975", "0.99"]]
 
-(
-    GT(df)
-    .fmt_number(columns=["0.975", "0.99"], decimals=4)
-)
+#(
+#    GT(df)
+#    .fmt_number(columns=["0.975", "0.99"], decimals=4)
+#)
+
+print(df.to_markdown(disable_numparse=True, index=False))
 ```
 
 ```{python}
 #| label: tbl-oned-var-pvals
 #| tbl-cap: "$p$-wartości testów zgodności 1-dniowych poziomów VaR"
+#| output: asis
 
-df = (
-    backtest_result.back_metrics_result.var_pvals
-    .reset_index(drop=True)
-    .copy()
-)
+df = backtest_result.back_metrics_result.var_pvals.reset_index(drop=True)
+
 df.columns = ["0.975", "0.99"]
-df["VaR"] = "pval"
+for col in df.columns:
+  df[col] = df[col].map(pval)
+df["VaR"] = r"$p\text{-value}$"
 df = df[["VaR", "0.975", "0.99"]]
 
-(
-    GT(df)
-    .fmt_number(columns=["0.975", "0.99"], decimals=4)
-)
+#(
+#    GT(df)
+#    .fmt_number(columns=["0.975", "0.99"], decimals=4)
+#)
+
+print(df.to_markdown(disable_numparse=True, index=False))
 ```
+
+\newpage
 
 ### Testy wsteczne inspirowane FRTB
 
@@ -756,6 +899,8 @@ Na \hyperref[fig-backtest-099]{Wykresie \ref*{fig-backtest-099}} przedstawiono l
 
 backtest_result.frtb_plots.plt099
 ```
+
+\newpage
 
 # Podsumowanie
 
@@ -769,6 +914,8 @@ Należy jednak uwzględnić ograniczenia modelu oraz założenia upraszczające:
 - **Brak kosztów transakcyjnych**,
 - **Niespójność kalendarza notowań**: wyrównanie rynku 24/7 kryptowalut do dni sesyjnych giełdy USA,
 - **Ograniczony zbiór rodzin copul**: wynikający z potrzeby zmniejszenia złożoności obliczeniowej.
+
+\newpage
 
 # Bibliografia
 
