@@ -46,9 +46,10 @@ crossref:
 ---
 
 ```{python}
+#| label: configuration
+
 import pickle
 from pathlib import Path
-from great_tables import GT
 from riskmodel.schemas import BacktestResult, ModelResult
 import pandas as pd
 
@@ -97,8 +98,6 @@ Aktywa użyte do budowy modelu znajdują się w \hyperref[tbl-assets]{Tabeli \re
 #| label: tbl-assets
 #| tbl-cap: "Tickery oraz opisy aktywów wchodzących w skład testowego portfela"
 #| output: asis
-import pandas as pd
-from great_tables import GT
 
 assets_info = {
     "BTCUSD": "Kryptowaluta Bitcoin",
@@ -111,7 +110,6 @@ assets_info = {
 }
 
 df = pd.DataFrame(list(assets_info.items()), columns=["Ticker", "Aktywo/Sektor"])
-#GT(df)
 
 print(df.to_markdown(index=False))
 ```
@@ -369,8 +367,12 @@ gdzie $\sigma=\beta(u)>0$, $u$ ustalone, a $y$ spełnia warunek $y \ge 0$ dla $\
 
 Aby poprawnie opisać rozkład reszt, zbudowano rozkład **semiparametryczny**, łączący podejście parametryczne i nieparametryczne. Po ustaleniu progów kwantylowych $q_l,q_u\in(0;1)$ oraz odpowiadających im wartości $v_l,v_u$, skorzystano z wcześniej przytoczonego twierdzenia i dopasowano parametrycznie ogony dolny dla $x<v_l$ oraz górny dla $x>v_u$. Są one dopasowywane oddzielnie tak, aby móc uwzględnić ich poprzednio wspomnianą asymetryczność. Centralna część jest przybliżana nieparametrycznie znormalizowanym histogramem, co pozwala uwzględnić historyczne zachowanie reszt. Szerokość przedziałów określono na podstawie **zasady Freedmana-Diaconisa**: $h=2\frac{\text{IQR(x)}}{\sqrt[3]{n}}$.
 
+\newpage
+
 ::: {#rys-xlpfig}
 ```{python}
+#| label: xlpfig
+
 model_result.fig.multi["XLP"]
 ```
 Histogram, funkcja gęstości, dystrybuanta oraz funkcja kwantylowa standaryzowanych reszt XLP
@@ -458,6 +460,8 @@ $$
 \hat{\tau} = \frac{n_c - n_d}{\binom{n}{2}},
 $$
 gdzie $n_c$ oznacza liczbę par zgodnych dni $(i,j)$ ($i < j$), dla których $(x_i - x_j)(y_i - y_j) > 0$, a $n_d$ - liczbę par niezgodnych ($(x_i - x_j)(y_i - y_j) < 0$). Wzór ten nie uwzględnia wartości powiązanych (remisów), jednak, operując na rozkładach ciągłych, prawdopodobieństwo ich uzyskania wynosi zero.
+
+\newpage
 
 | Rodzina | Symetria | Zależność w ogonach | Rola w modelu |
 |:--------|:--------:|:-------------------:|:--------------|
@@ -549,12 +553,6 @@ Na podstawie \hyperref[tbl-pre-vol-arch]{Tabeli \ref*{tbl-pre-vol-arch}} wniosku
 def pval(x):
   return r"${<}\,0.0001$" if abs(x)<0.0001 else f"${x:.4f}$"
 
-#df_lb = model_result.test.pre_vol_statio.reset_index(names="Test")
-#(
-#    GT(df_lb)
-#    .fmt_number(columns=model_result.test.pre_vol_statio.columns.tolist(), decimals=4)
-#)
-
 df_lb = model_result.test.pre_vol_statio
 df_lb.index.name = "Test"
 
@@ -572,12 +570,6 @@ print(df_lb.to_markdown(
 #| tbl-colwidths: [14.6, 12.2, 12.2, 12.2, 12.2, 12.2, 12.2, 12.2]
 #| output: asis
 
-#df_lb = model_result.test.pre_vol_autocorr.reset_index(names="Test")
-#(
-#    GT(df_lb)
-#    .fmt_number(columns=model_result.test.pre_vol_autocorr.columns.tolist(), decimals=4)
-#)
-
 df_lb = model_result.test.pre_vol_autocorr
 df_lb.index.name = "Test"
 
@@ -594,12 +586,6 @@ print(df_lb.to_markdown(
 #| tbl-cap: "$p$-wartości testów efektów ARCH Engle'a dla zwrotów logarytmicznych"
 #| tbl-colwidths: [13.9, 12.3, 12.3, 12.3, 12.3, 12.3, 12.3, 12.3]
 #| output: asis
-
-#df_lb = model_result.test.pre_vol_arch.reset_index(names="Test")
-#(
-#    GT(df_lb)
-#    .fmt_number(columns=model_result.test.pre_vol_arch.columns.tolist(), decimals=4)
-#)
 
 df_lb = model_result.test.pre_vol_arch
 df_lb.index.name = "Test"
@@ -639,6 +625,8 @@ print(df_gpar.to_markdown(
 ```
 
 Suma $\alpha+\beta$ jest związana z trwałością szoków zmienności modelu - im bliżej jedności, tym wolniej zmienność wygasa i tym dłużej rynek wraca do stanu równowagi. Gdy $\alpha+\beta<1$, zmienność wraca do swojego długookresowego poziomu, zależnego od $\omega$. Warunek ten spełnia każde aktywo w \hyperref[tbl-garch-params]{Tabeli \ref*{tbl-garch-params}} poza BTCUSD, dla którego osiągnięta suma wynosi dokładnie jeden. Oznacza to brak powrotu do średniej - wstrząsy zmienności nie zanikają, a oczekiwana wariancja warunkowa rośnie. Jest to związane ze wczesną, niestabilną fazą rozwoju rynku kryptowalut. W kontekście całego projektu nie stanowi to jednak istotnego problemu, gdyż w kolejnych oknach rynek ten się stabilizuje, a co za tym idzie wartość tej sumy spada poniżej jedynki. W przypadku każdego aktywa dominuje wpływ poprzednich wariancji.
+
+**UWAGA**: uzyskane parametry oparte są na zwrotach logarytmicznych przeskalowanych przez funkcję `arch_model` z pakietu `arch`. W przypadku pierwszego okna wartości te zostały pomnożone przez $10$ dla BTCUSD oraz przez $100$ dla pozostałych aktywów. To skaluje parametr $\mu$ liniowo, $\omega$ kwadratowo, natomiast $\alpha$ i $\beta$ pozostają bez zmian.
 
 ```{python}
 #| label: tbl-garch-pvals
@@ -702,12 +690,6 @@ print(df_lb.to_markdown(
 #| tbl-colwidths: [14.6, 12.2, 12.2, 12.2, 12.2, 12.2, 12.2, 12.2]
 #| output: asis
 
-#df_lb = model_result.test.post_vol_autocorr.reset_index(names="Test")
-#(
-#    GT(df_lb)
-#    .fmt_number(columns=model_result.test.post_vol_autocorr.columns.tolist(), decimals=4)
-#)
-
 df_lb = model_result.test.post_vol_autocorr
 df_lb.index.name = "Test"
 
@@ -723,12 +705,6 @@ print(df_lb.to_markdown(
 #| label: tbl-post-vol-arch
 #| tbl-cap: "$p$-wartości testów efektów ARCH Engle'a dla standaryzowanych reszt"
 #| output: asis
-
-#df_lb = model_result.test.post_vol_arch.reset_index(names="Test")
-#(
-#    GT(df_lb)
-#    .fmt_number(columns=model_result.test.post_vol_arch.columns.tolist(), decimals=4)
-#)
 
 df_lb = model_result.test.post_vol_arch
 df_lb.index.name = "Test"
@@ -747,12 +723,6 @@ print(df_lb.to_markdown(
 #| label: tbl-normality
 #| tbl-cap: "$p$-wartości testów normalności Jarque–Bera i Shapiro–Wilka oraz próbkowe skośność i kurtoza dla standaryzowanych reszt"
 #| output: asis
-
-#df_lb = model_result.test.normality.reset_index(names="Test")
-#(
-#    GT(df_lb)
-#    .fmt_number(columns=model_result.test.normality.columns.tolist(), decimals=4)
-#)
 
 df_lb = model_result.test.normality
 df_lb.index.name = "Miara"
@@ -841,6 +811,8 @@ print(r"\endgroup")
 
 W pierwszym drzewie w \hyperref[tbl-copula]{Tabeli \ref*{tbl-copula}} centralnym węzłem jest SPY (najsilniejsze zależności z pozostałymi aktywami). Przez to poziom ten przyjmuje kształt charakterystyczny dla struktury C-vine. Wybór modelu R-vine pozostaje jednak uzasadniony, gdyż nie narzuca on takiego układu w kolejnych drzewach ani w innych oknach czasowych. Dominuje tu symetryczna rodzina t-Studenta, ale występują również BB1 obrócona o 180 stopni dla pary XLV-SPY (odzwierciedlająca silniejsze jednoczesne spadki w trakcie bessy niż wzrosty w trakcie hossy) oraz Gumbela obrócona o 270 stopni dla pary TLT-SPY (silny wzrost TLT przy gwałtownym spadku SPY). Odzwierciedla to zjawisko flight-to-quality - podczas spadków na giełdzie kapitał "ucieka" do bezpiecznych obligacji skarbowych, które zapewniają mniejsze ryzyko kosztem mniejszego zysku. Bitcoin w obu drzewach okazuje się niezależny od sparowanych z nim aktywów. Na drugim poziomie, po uwzględnieniu wpływu SPY (z wyjątkiem Bitcoina, który opiera się na GLD), siła zależności wyraźnie maleje, a wartość bezwzględna estymowanego $\tau$ nie przekracza $0.2$.
 
+\newpage
+
 ## Przykładowe wyniki miar ryzyka
 
 ```{python}
@@ -892,11 +864,6 @@ for col in df.columns:
 df["VaR"] = r"$p$-wartość"
 df = df[["VaR", "0.975", "0.99"]]
 
-#(
-#    GT(df)
-#    .fmt_number(columns=["0.975", "0.99"], decimals=4)
-#)
-
 print(df.to_markdown(disable_numparse=True, index=False))
 ```
 
@@ -912,11 +879,6 @@ for col in df.columns:
   df[col] = df[col].map(pval)
 df["VaR"] = r"$p$-wartość"
 df = df[["VaR", "0.975", "0.99"]]
-
-#(
-#    GT(df)
-#    .fmt_number(columns=["0.975", "0.99"], decimals=4)
-#)
 
 print(df.to_markdown(disable_numparse=True, index=False))
 ```
@@ -938,7 +900,7 @@ backtest_result.frtb_plots.plt099
 
 # Podsumowanie
 
-Przeprowadzona analiza wybranego portfela wykazała, że modele GARCH(1,1) skutecznie wyeliminowały efekty heteroskedastyczności dla wszystkich badanych szeregów, a standaryzowane reszty wykazały wyraźną asymetrię i grube ogony. Zastosowanym rozkładom semiparametrycznym udało się odwzorować te własności, a struktura R-vine copuli pozwoliła elastycznie modelować złożone zależności między aktywami. Ich skuteczność potwierdzają wyniki backtestów: w 250-dniowym oknie kroczącym liczba przekroczeń $\text{VaR}_{99\%}$ ani razu nie zbliżyła się do limitu regulacyjnego FRTB (12 przekroczeń), a formalne testy zgodności na podstawie wyników horyzontu 10-dniowego nie dały podstaw do odrzucenia hipotezy zerowej (dla obu poziomów).
+Przeprowadzona analiza wybranego portfela wykazała, że modele GARCH(1,1) skutecznie wyeliminowały efekty heteroskedastyczności dla wszystkich badanych szeregów, a standaryzowane reszty wykazały asymetryczne ogony. Większość rozkładów charakteryzowały lekkie ogony, za wyjątkiem Bitcoina oraz dolnego ogona GLD. Zastosowanym rozkładom semiparametrycznym udało się odwzorować te własności, a struktura R-vine copuli pozwoliła elastycznie modelować złożone zależności między aktywami. Ich skuteczność potwierdzają wyniki backtestów: w 250-dniowym oknie kroczącym liczba przekroczeń $\text{VaR}_{99\%}$ ani razu nie zbliżyła się do limitu regulacyjnego FRTB (12 przekroczeń), a formalne testy zgodności na podstawie wyników horyzontu 10-dniowego nie dały podstaw do odrzucenia hipotezy zerowej (dla obu poziomów).
 
 Należy jednak uwzględnić ograniczenia modelu oraz założenia upraszczające:
 
@@ -949,16 +911,15 @@ Należy jednak uwzględnić ograniczenia modelu oraz założenia upraszczające:
 - **Niespójność kalendarza notowań**: wyrównanie rynku 24/7 kryptowalut do dni sesyjnych giełdy USA,
 - **Ograniczony zbiór rodzin copul**: wynikający z potrzeby zmniejszenia złożoności obliczeniowej.
 
-\newpage
-
 # Użycie AI
 
 Podczas prac nad projektem AI zostało wykorzystane w następującym zakresie:
 
-- konsultacja w sprawie wyboru narzędzi programistycznych
-- weryfikacja poprawności kodu
-- pomoc w redakcji tekstu i zapisu matematycznego
+- konsultacja w sprawie wyboru narzędzi programistycznych,
+- weryfikacja poprawności kodu,
+- pomoc w redakcji tekstu i zapisu matematycznego.
 
+\newpage
 
 # Bibliografia
 
