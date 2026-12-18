@@ -7,7 +7,10 @@ from hydra.core.config_store import ConfigStore
 
 @dataclass
 class GARCHConfig:
+    """Configuration for per-asset GARCH volatility models."""
+
     order: Any = (
+        # Tuples of (p, o, q, ar) for each asset; the 4th value sets the AR order
         (1, 0, 1, 0),
         (1, 0, 1, 0),
         (1, 0, 1, 0),
@@ -16,26 +19,35 @@ class GARCHConfig:
         (1, 0, 1, 0),
         (1, 0, 1, 0),
     )
-    aic_garch: bool = False
-    dist: str = "normal"
-    p_max: int = 5
-    q_max: int = 5
+    aic_garch: bool = False  # Enable automatic AIC-based GARCH order selection
+    dist: str = "normal"  # Assumed error distribution for GARCH residuals
+    p_max: int = 5  # Maximum ARCH order p considered during AIC selection
+    q_max: int = 5  # Maximum GARCH order q considered during AIC selection
 
 
 @dataclass
 class TestConfig:
-    lb_max_lag: int = 3
+    """Settings for residual and model diagnostic tests."""
+
+    lb_max_lag: int = 3  # Maximum lag used in the Ljung-Box autocorrelation test
 
 
 @dataclass()
 class DataConfig:
-    window_size: int = 1000
-    use_stooq: bool = True
-    start_date: str = "2010-07-19"
-    end_date: str = "2026-11-09"
-    file_path: Path = Path("data/price_data.csv")
-    crypto_tickers: tuple[str, ...] = ("btcusd",)
+    """Market data sourcing, date ranges, and portfolio weight settings."""
+
+    window_size: int = 1000  # Number of most recent days used for model calibration
+    use_stooq: bool = True  # Use Stooq when True; fall back to Tiingo when False
+    start_date: str = "2010-07-19"  # Start date when building price_data.csv
+    end_date: str = "2026-11-09"  # End date when building price_data.csv
+    file_path: Path = Path(
+        "data/price_data.csv"
+    )  # Output path for combined returns data
+    crypto_tickers: tuple[str, ...] = (
+        "btcusd",
+    )  # Cryptocurrency tickers to include in modelling
     oth_tickers: tuple[str, ...] = (
+        # Non-crypto tickers to include in modelling.
         "GLD",
         "SPY",
         "QQQ",
@@ -43,36 +55,53 @@ class DataConfig:
         "XLP",
         "XLV",
     )
-    weights: tuple[float, ...] = tuple(1 / 7 for _ in range(7))
+    weights: tuple[float, ...] = tuple(
+        1 / 7 for _ in range(7)
+    )  # Portfolio asset weights
 
 
 @dataclass()
 class SimulationConfig:
-    horizon: int = 10
-    n_sims: int = 10000
+    """Monte Carlo simulation settings for risk estimation."""
+
+    horizon: int = 10  # Forecast horizon for risk measures (in days)
+    n_sims: int = 10000  # Number of simulated paths used to infer risk measures
 
 
 @dataclass()
 class PlotConfig:
-    create: bool = True
+    """Diagnostic plotting options."""
+
+    create: bool = (
+        True  # Generate standardized residual plots (discouraged for backtests)
+    )
 
 
 @dataclass()
 class BacktestConfig:
-    run: bool = False
-    run_frtb: bool = False
-    viol_window: int = 250
-    window_size: int = 1000
+    """Walk-forward backtesting parameters."""
+
+    viol_window: int = 250  # Rolling window length (in days) for VaR violations
+    window_size: int = (
+        1000  # Rolling calibration window length (in days) during backtests
+    )
 
 
 @dataclass()
 class RisMeasureConfig:
-    es_level: tuple[float, ...] = (0.975, 0.99)
-    var_level: tuple[float, ...] = (0.975, 0.99)
+    """Confidence levels for portfolio tail-risk metrics."""
+
+    es_level: tuple[float, ...] = (
+        0.975,
+        0.99,
+    )  # Confidence levels for Expected Shortfall
+    var_level: tuple[float, ...] = (0.975, 0.99)  # Confidence levels for Value at Risk
 
 
-@dataclass()
+@dataclass
 class Config:
+    """Root application configuration registered in Hydra's ConfigStore."""
+
     data: DataConfig = field(default_factory=DataConfig)
     garch: GARCHConfig = field(default_factory=GARCHConfig)
     test: TestConfig = field(default_factory=TestConfig)
