@@ -15,15 +15,13 @@ def simulation_garch(
     horizon: int,
     M: int,
 ) -> np.ndarray:
+    """Simulates M cumulative log-return paths over the given horizon using vine copula samples, marginal PPF transforms, and fitted (AR-)GARCH models"""
 
-    sample_list = np.stack(
-        [copula.sample(n=M) for _ in range(horizon)], axis=2
-    )  # otrzymujemy tensor M x len(tickers) x horizon
+    sample_list = np.stack([copula.sample(n=M) for _ in range(horizon)], axis=2)
 
     final_returns = np.zeros((M, len(tickers)))
 
     for i, ticker in enumerate(tickers):
-        # Zczytywanie danych na temat modelu
         model = garch_models[ticker]
 
         volatility = model.model.volatility
@@ -44,16 +42,12 @@ def simulation_garch(
         )[::-1]
         y_init = np.asarray(model.model.y)[-lag:] if lag > 0 else np.empty(0)
 
-        # Przepuszczenie wygenerowanych danych przez funkcję kwantylową
         dist = dist_models[ticker]
         resid = dist._ppf(sample_list[:, i, :])
 
         final_returns[:, i] = simulation_garch_numba(
             resid, eps_init, sig2_init, y_init, alpha, beta, phi, mu, omega
         )
-        # final_returns[:, i] = simulation_garch_numba(
-        #    resid, eps_init, sig2_init, alpha, beta, mu, omega
-        # )
 
     return final_returns
 
@@ -69,7 +63,8 @@ def simulation_garch_numba(
     phi: np.ndarray,
     mu: float,
     omega: float,
-):
+) -> np.ndarray:
+    """Runs the Numba-accelerated recursive (AR-)GARCH simulation loop and returns cumulative simulated returns for M paths"""
 
     M, horizon = resid.shape
     p = len(alpha)
@@ -90,13 +85,13 @@ def simulation_garch_numba(
         for y in range(horizon):
             idx = k + y
             idx_y = lag + y
-            alpha_term = 0
+            alpha_term = 0.0
             for i in range(p):
                 alpha_term += alpha[i] * eps_buf[idx - p + i] ** 2
-            beta_term = 0
+            beta_term = 0.0
             for i in range(q):
                 beta_term += beta[i] * sig2_buf[idx - q + i]
-            lag_term = 0
+            lag_term = 0.0
             for i in range(lag):
                 lag_term += phi[i] * y_buf[idx_y - lag + i]
             sig2 = omega + alpha_term + beta_term

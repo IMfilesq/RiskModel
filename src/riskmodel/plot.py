@@ -16,6 +16,8 @@ class NonFRTBvarException(Exception):
 
 
 def _get_plot_path(subdir: str, ticker: str) -> Path:
+    """Creates the target subdirectory in Hydra's output folder and returns the PNG file path."""
+
     base_path = Path(HydraConfig.get().runtime.output_dir)
     plots_dir = base_path / "plots" / subdir
     plots_dir.mkdir(parents=True, exist_ok=True)
@@ -24,6 +26,7 @@ def _get_plot_path(subdir: str, ticker: str) -> Path:
 
 def hist(data: np.ndarray, ticker: str) -> Figure:
     """Creates, saves, and returns a histogram in Hydra's output folder."""
+
     fig, ax = plt.subplots()
     file_path = _get_plot_path("resid_hist", ticker)
 
@@ -38,6 +41,7 @@ def hist(data: np.ndarray, ticker: str) -> Figure:
 
 def density(dist: MixedPareto, ticker: str, _min: float, _max: float) -> Figure:
     """Creates, saves, and returns a PDF plot in Hydra's output folder."""
+
     fig, ax = plt.subplots()
     file_path = _get_plot_path("resid_pdf", ticker)
 
@@ -90,6 +94,7 @@ def density(dist: MixedPareto, ticker: str, _min: float, _max: float) -> Figure:
 
 def distribution(dist: MixedPareto, ticker: str, _min: float, _max: float) -> Figure:
     """Creates, saves, and returns a CDF plot in Hydra's output folder."""
+
     fig, ax = plt.subplots()
     file_path = _get_plot_path("resid_cdf", ticker)
 
@@ -121,6 +126,7 @@ def distribution(dist: MixedPareto, ticker: str, _min: float, _max: float) -> Fi
 
 def quantile(dist: MixedPareto, ticker: str) -> Figure:
     """Creates, saves, and returns a PPF plot in Hydra's output folder."""
+
     fig, ax = plt.subplots()
     file_path = _get_plot_path("resid_ppf", ticker)
 
@@ -154,6 +160,8 @@ def quantile(dist: MixedPareto, ticker: str) -> Figure:
 
 
 def graphs_single(data: MarketData, dist: dict[str, MixedPareto]) -> SingleFigResult:
+    """Creates, saves, and returns individual histogram, PDF, CDF, and PPF plots for all tickers in Hydra's output folder."""
+
     hists = {}
     dens = {}
     dists = {}
@@ -174,6 +182,8 @@ def graphs_single(data: MarketData, dist: dict[str, MixedPareto]) -> SingleFigRe
 
 
 def _plot(ticker: str, data: np.ndarray, dist: MixedPareto, plots_dir: Path) -> Figure:
+    """Creates, saves, and returns a stacked 2x2 diagnostic plot (histogram, PDF, CDF, and PPF) in the given directory."""
+
     _min = min(data)
     _max = max(data)
     v_l = dist.v_l
@@ -263,6 +273,7 @@ def _plot(ticker: str, data: np.ndarray, dist: MixedPareto, plots_dir: Path) -> 
 
 
 def graphs(data: MarketData, dist: dict[str, MixedPareto]) -> dict[str, Figure]:
+    """Creates, saves, and returns stacked 2x2 diagnostic plots for all tickers in Hydra's output folder."""
 
     base_path = Path(HydraConfig.get().runtime.output_dir)
     plots_dir = base_path / "plots" / "stacked_plots"
@@ -285,6 +296,8 @@ def _build_single_frtb_plot(
     limit: float,
     x_label: str | None = None,
 ) -> Figure:
+    """Creates and returns a single FRTB rolling exceptions plot with expected and limit lines."""
+
     fig, ax = plt.subplots(figsize=(13, 4.5))
     ax.plot(x, series, color="blue", label="250d rolling exceptions")
     ax.axhline(expected, color="green", linestyle="--", label=f"Expected ({expected})")
@@ -302,6 +315,8 @@ def _build_single_frtb_plot(
 def frtb_violations_plot(
     rolling_violation: pd.DataFrame, window_size: int
 ) -> FrtbPlots:
+    """Creates, saves, and returns FRTB rolling exceptions plots for 97.5% and 99% VaR levels in Hydra's output folder."""
+
     var_cols = rolling_violation.columns
     if 0.99 not in var_cols or 0.975 not in var_cols:
         raise NonFRTBvarException()

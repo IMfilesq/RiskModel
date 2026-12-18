@@ -22,6 +22,8 @@ logger = getLogger(__name__)
     config_path=None,
 )
 def run_main_model(omega_cfg: Config):
+    """Runs the main modelon the last window_size days and saves the result as a pickle file in Hydra's output folder."""
+
     cfg: Config = OmegaConf.to_object(omega_cfg)  # type: ignore[assignment]
 
     logger.info("Downloading the price data in case the file is missing...")

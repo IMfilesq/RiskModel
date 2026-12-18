@@ -19,6 +19,7 @@ class DownloadDataError(Exception):
 
 def _get_eod_stock_data(ticker: str, start_date: str, api_key: str) -> pd.Series:
     """Downloads historical EOD data for stocks / ETFs starting from the specified date."""
+
     url = f"https://api.tiingo.com/tiingo/daily/{ticker.lower()}/prices"
     params = {"startDate": start_date, "token": api_key}
     headers = {"Content-Type": "application/json"}
@@ -37,6 +38,7 @@ def _get_eod_stock_data(ticker: str, start_date: str, api_key: str) -> pd.Series
 
 def _get_crypto_data(ticker: str, start_date: str, api_key: str) -> pd.Series:
     """Downloads historical crypto data from Tiingo starting from the specified date."""
+
     url = "https://api.tiingo.com/tiingo/crypto/prices"
     params = {
         "tickers": ticker,
@@ -65,9 +67,8 @@ def _download(
     oth_tickers: tuple[str, ...] = ("GLD", "SPY"),
     start_date: str = "1900-01-01",
 ) -> pd.DataFrame:
-    """Downloads historical market data and automatically aligns the start date
-    to the oldest common period for all selected assets, supporting deep historical data.
-    """
+    """Downloads historical market data and automatically aligns the start date to the oldest common period for all selected assets, supporting deep historical data."""
+
     prices_dict = {}
 
     logger.info(
@@ -97,6 +98,7 @@ def write_tiingo_data(
     cfg: DataConfig,
 ) -> None:
     """Saves the DataFrame to a CSV file."""
+
     if cfg.file_path.exists():
         logger.debug(f"File {cfg.file_path} already exists, skipping download.")
     else:

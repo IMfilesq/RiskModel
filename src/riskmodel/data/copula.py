@@ -7,6 +7,7 @@ from riskmodel.models.returns import MixedPareto
 
 
 def _copula(data: MarketData, dist: dict[str, MixedPareto]) -> pv.Vinecop:
+    """Transforms standardized residuals to pseudo-observations via marginal CDFs and returns a fitted R-vine copula."""
 
     residuals_df = data.df
     u_data = np.zeros_like(residuals_df, dtype=float)
@@ -16,7 +17,7 @@ def _copula(data: MarketData, dist: dict[str, MixedPareto]) -> pv.Vinecop:
         dist_single = dist[ticker]
         u_data[:, i] = dist_single._cdf(x)  # type: ignore[attr-defined]
 
-    # Zabezpieczenie przed wartościami dokładnie 0.0 lub 1.0
+    # Clip pseudo-observations away from exact 0.0 and 1.0
     u_data = np.clip(u_data, 1e-10, 1.0 - 1e-10)
 
     controls = pv.FitControlsVinecop(
@@ -37,6 +38,8 @@ def _copula(data: MarketData, dist: dict[str, MixedPareto]) -> pv.Vinecop:
 
 
 def get_copula_summary(copula: pv.Vinecop, tickers: list[str]) -> DataFrame:
+    """Returns a summary DataFrame of the fitted R-vine copula."""
+
     rows = []
     order = copula.order
     struct_array = copula.get_struct_array()

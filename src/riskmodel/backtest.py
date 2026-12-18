@@ -17,11 +17,14 @@ from riskmodel.schemas import (
 )
 from riskmodel.stat_tests import var_tests
 
+logger = logging.getLogger(name=__name__)
+
 
 def _rolling_windows(
     df: pd.DataFrame, window_size: int, step: int
 ) -> Generator[TrainTestSplit, None, None]:
     """Creates rolling windows of the data."""
+
     for i in range(0, len(df) - window_size - step + 1, step):
         train = df.iloc[i : i + window_size]
         test = df.iloc[i + window_size : i + window_size + step]
@@ -32,6 +35,7 @@ def back_run(
     data: MarketData, window_size: int, step: int, cfg: Config
 ) -> BackRunResult:
     """Runs the backtest on the data and returns the raw numbers of VaR, ES and actual returns."""
+
     results = {"ES": [], "VaR": [], "actual": [], "ES_quantile": []}
     for split in _rolling_windows(data.df, window_size, step):
         train_data = MarketData(split.train)
@@ -61,6 +65,7 @@ def back_run(
 
 def back_metrics(back_data: BackRunResult, viol_window: int) -> BackMetrics:
     """Calculates empirical metrics based on backtest results."""
+
     var_violations_mask = back_data.var.apply(lambda x: x > back_data.actual)
     var_violations = var_violations_mask.sum()
     emp_es = back_data.es_quantile.apply(
@@ -78,11 +83,9 @@ def back_metrics(back_data: BackRunResult, viol_window: int) -> BackMetrics:
     )
 
 
-logger = logging.getLogger(name=__name__)
-
-
 def backtest(cfg: Config, data: MarketData) -> BacktestResult:
     """Runs the backtest and returns the results."""
+
     logger.info("Running backtests...")
     back_data = back_run(data, cfg.backtest.window_size, cfg.simulation.horizon, cfg)
     print(back_data)

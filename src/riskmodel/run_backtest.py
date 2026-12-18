@@ -18,8 +18,9 @@ logger = logging.getLogger(__name__)
 
 @hydra.main(version_base=None, config_name="config")
 def run_backtest(omega_cfg: Config):
-    cfg: Config = OmegaConf.to_object(omega_cfg)  # type: ignore[assignment]
+    """Runs backtests and saves the result as a pickle file in Hydra's output folder."""
 
+    cfg: Config = OmegaConf.to_object(omega_cfg)  # type: ignore[assignment]
     logger.info("Downloading the price data in case the file is missing...")
     if cfg.data.use_stooq:
         write_stooq_data(cfg.data)

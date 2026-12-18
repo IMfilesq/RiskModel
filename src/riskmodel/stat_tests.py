@@ -15,8 +15,12 @@ from riskmodel.schemas import StatioResult
 
 warnings.simplefilter("ignore", category=InterpolationWarning)
 
+logger = getLogger(__name__)
+
 
 def _statio_tests(data: pd.Series) -> StatioResult:
+    """Returns KPSS, ADF, and Phillips-Perron stationarity test p-values for a single series"""
+
     warnings.simplefilter("ignore", category=InterpolationWarning)
     adf = adfuller(data, result_object=False)
     kp = kpss(data, result_object=False)
@@ -26,6 +30,8 @@ def _statio_tests(data: pd.Series) -> StatioResult:
 
 
 def statio_tests(data: pd.DataFrame) -> pd.DataFrame:
+    """Returns a DataFrame of ADF, KPSS, and Phillips-Perron stationarity test p-values for each ticker"""
+
     store = {}
     for ticker in data.columns:
         pvals = _statio_tests(data[ticker])
@@ -36,6 +42,8 @@ def statio_tests(data: pd.DataFrame) -> pd.DataFrame:
 
 
 def multi_ac_tests(data: pd.DataFrame, lags: int) -> pd.DataFrame:
+    """Returns a DataFrame of Ljung-Box autocorrelation test p-values up to the given number of lags for each ticker"""
+
     store = {}
     for ticker in data.columns:
         store[ticker] = list(acorr_ljungbox(data[ticker], lags=lags)["lb_pvalue"])
@@ -44,6 +52,8 @@ def multi_ac_tests(data: pd.DataFrame, lags: int) -> pd.DataFrame:
 
 
 def het_test(data: pd.DataFrame) -> pd.DataFrame:
+    """Returns a DataFrame of Engle's ARCH heteroskedasticity test p-values (F-test and Lagrange multiplier) for each ticker"""
+
     store = {}
     for ticker in data.columns:
         test_result = het_arch(data[ticker], result_object=True)
@@ -55,6 +65,8 @@ def het_test(data: pd.DataFrame) -> pd.DataFrame:
 
 
 def normality_tests(data: MarketData) -> pd.DataFrame:
+    """Returns a DataFrame of Jarque-Bera and Shapiro-Wilk test p-values, skewness and kurtosis for each ticker"""
+
     store = {}
     for ticker in data.df.columns:
         _, JB_pval, skew, kurt = jarque_bera(data.df[ticker])
@@ -66,14 +78,11 @@ def normality_tests(data: MarketData) -> pd.DataFrame:
     return pd.DataFrame(store, index=index)
 
 
-logger = getLogger(__name__)
-
-
 def var_tests(var_violations: pd.DataFrame, n_runs: int) -> pd.DataFrame:
     """Returns the pvalues of binom test, with H0 that the VaR violations suggest that our nominal VaR is correct"""
+
     result = {}
     for level in var_violations.columns:
-        print(var_violations[level])
         if var_violations[level][0]:
             result[level] = [
                 binomtest(

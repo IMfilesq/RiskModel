@@ -2,6 +2,8 @@ import pandas as pd
 
 
 class MarketData:
+    """Wraps a pandas DataFrame of market series and validates its index, shape, values, and float dtypes on assignment."""
+
     def __init__(self, data: pd.DataFrame):
         self.df = data
 
@@ -27,7 +29,7 @@ class MarketData:
         if data.shape[0] < 3:
             raise ValueError("Data must contain at least 3 rows.")
 
-        if data.shape[1] == 1:
+        if data.shape[1] < 2:
             raise ValueError("Data must contain at least 2 columns.")
 
         if data.isna().any().any():

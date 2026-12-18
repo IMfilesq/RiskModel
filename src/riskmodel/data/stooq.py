@@ -13,6 +13,8 @@ def _merge(
     start_date: str,
     end_date: str,
 ) -> pd.DataFrame:
+    """Loads local Stooq CSV files, keeps trading dates within the given range, and returns a merged DataFrame of closing prices."""
+
     prices_dict = {}
     for ticker in crypto_tickers:
         df_crypto_raw = pd.read_csv(
@@ -32,9 +34,9 @@ def _merge(
     df = (
         pd.DataFrame(prices_dict)
         .rename_axis("date")
-        .sort_index()  # Sortowanie indeksu dat (wymagane dla poprawnego slicing'u)
+        .sort_index()
         .dropna()
-        .loc[start_date:end_date]  # Ucięcie do zadanego zakresu
+        .loc[start_date:end_date]
     )
     return df
 
@@ -43,6 +45,7 @@ def write_stooq_data(
     cfg: DataConfig,
 ) -> None:
     """Saves the DataFrame to a CSV file."""
+
     if cfg.file_path.exists():
         logger.debug(f"File {cfg.file_path} already exists, skipping download.")
     else:

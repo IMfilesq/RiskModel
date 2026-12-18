@@ -10,7 +10,6 @@ class GARCHConfig:
     """Configuration for per-asset GARCH volatility models."""
 
     order: Any = (
-        # Tuples of (p, o, q, ar) for each asset; the 4th value sets the AR order
         (1, 0, 1, 0),
         (1, 0, 1, 0),
         (1, 0, 1, 0),
@@ -18,7 +17,7 @@ class GARCHConfig:
         (1, 0, 1, 0),
         (1, 0, 1, 0),
         (1, 0, 1, 0),
-    )
+    )  # Tuples of (p, o, q, ar) for each asset; the 4th value sets the AR order
     aic_garch: bool = False  # Enable automatic AIC-based GARCH order selection
     dist: str = "normal"  # Assumed error distribution for GARCH residuals
     p_max: int = 5  # Maximum ARCH order p considered during AIC selection
@@ -47,16 +46,39 @@ class DataConfig:
         "btcusd",
     )  # Cryptocurrency tickers to include in modelling
     oth_tickers: tuple[str, ...] = (
-        # Non-crypto tickers to include in modelling.
         "GLD",
         "SPY",
         "QQQ",
         "TLT",
         "XLP",
         "XLV",
-    )
-    weights: tuple[float, ...] = tuple(
-        1 / 7 for _ in range(7)
+    )  # Non-crypto tickers to include in modelling
+    q_l: tuple[float, ...] = (
+        0.05,
+        0.05,
+        0.05,
+        0.05,
+        0.05,
+        0.05,
+        0.05,
+    )  # Lower GPD tail quantile threshold
+    q_u: tuple[float, ...] = (
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+        0.95,
+    )  # Upper GPD tail quantile threshold
+    weights: tuple[float, ...] = (
+        1 / 7,
+        1 / 7,
+        1 / 7,
+        1 / 7,
+        1 / 7,
+        1 / 7,
+        1 / 7,
     )  # Portfolio asset weights
 
 
@@ -85,10 +107,12 @@ class BacktestConfig:
     window_size: int = (
         1000  # Rolling calibration window length (in days) during backtests
     )
+    #  Default FRTB backtesting parameters: 250 days for the violation window
+    #  and 1000 days for the calibration window
 
 
 @dataclass()
-class RisMeasureConfig:
+class RiskMeasureConfig:
     """Confidence levels for portfolio tail-risk metrics."""
 
     es_level: tuple[float, ...] = (
@@ -108,7 +132,7 @@ class Config:
     simulation: SimulationConfig = field(default_factory=SimulationConfig)
     plot: PlotConfig = field(default_factory=PlotConfig)
     backtest: BacktestConfig = field(default_factory=BacktestConfig)
-    risk_measure: RisMeasureConfig = field(default_factory=RisMeasureConfig)
+    risk_measure: RiskMeasureConfig = field(default_factory=RiskMeasureConfig)
 
 
 cs = ConfigStore.instance()

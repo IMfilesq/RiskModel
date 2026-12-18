@@ -30,6 +30,7 @@ logger = getLogger(__name__)
 
 def main_model(cfg: Config, market_data: MarketData) -> ModelResult:
     """Runs the whole garch-copula model on the data"""
+
     logger.info("Transforming to log returns")
     market_data.df = log_returns(market_data.df)
 
@@ -46,7 +47,7 @@ def main_model(cfg: Config, market_data: MarketData) -> ModelResult:
     ac_pvals = multi_ac_tests(market_data.df, cfg.test.lb_max_lag)
     print(ac_pvals)
 
-    logger.info("Performing heteroscedasticy tests")
+    logger.info("Performing heteroscedasticity tests")
     pre_vol_arch = het_test(market_data.df)
     print(pre_vol_arch)
 
@@ -73,47 +74,49 @@ def main_model(cfg: Config, market_data: MarketData) -> ModelResult:
     garch_params = get_params(garch_models)
     print(garch_params)
 
-    logger.info("Acessing GARCH models residuals")
+    logger.info("Accessing GARCH models residuals")
     garch_resid = get_std_residuals(garch_models)
 
-    logger.info("Testing stationarity on standarized GARCH residuals")
+    logger.info("Testing stationarity on standardized GARCH residuals")
     resid_statio_pvals = statio_tests(garch_resid.df)
     print(resid_statio_pvals)
 
-    logger.info("Testing autocorrelation on standarized GARCH residuals")
+    logger.info("Testing autocorrelation on standardized GARCH residuals")
     resid_ac_pvals = multi_ac_tests(garch_resid.df, cfg.test.lb_max_lag)
     print(resid_ac_pvals)
 
-    logger.info("Testing heteroscedasticy on standarized GARCH residuals")
+    logger.info("Testing heteroscedasticity on standardized GARCH residuals")
     resid_arch_pvals = het_test(garch_resid.df)
     print(resid_arch_pvals)
 
-    logger.info("Testing normality on standarized GARCH residuals")
+    logger.info("Testing normality on standardized GARCH residuals")
     normality_pvals = normality_tests(garch_resid)
     print(normality_pvals)
 
     logger.info(
         "Fitting semi-parametric distribution with Pareto tails and a histogram-based body to data"
     )
-    dist_models = mixed(garch_resid)
+    dist_models = mixed(garch_resid, cfg.data.q_l, cfg.data.q_u)
     dist_params = get_dist_params(dist_models)
 
     if cfg.plot.create:
-        logger.info("Creating stacked graphs for GARCH standarized residuals")
+        logger.info("Creating stacked graphs for GARCH standardized residuals")
         stacked_figs = graphs(garch_resid, dist_models)
 
-        logger.info("Creating single graphs for GARCH standarized residuals")
+        logger.info("Creating single graphs for GARCH standardized residuals")
         single_figs = graphs_single(garch_resid, dist_models)
 
         fig = FigResult(single_figs, stacked_figs)
     else:
         fig = None
 
-    logger.info("Setting up and fitting the Vine Copula (Student-t)")
+    logger.info("Setting up and fitting the R-vine copula")
     copula = _copula(garch_resid, dist_models)
     print(copula)
 
-    logger.info("Starting Monte Carlo simulations for 10-day VaR and ES")
+    logger.info(
+        f"Starting Monte Carlo simulations for {cfg.simulation.horizon}-day VaR and ES"
+    )
     simulated_data = simulation_garch(
         copula,
         garch_models,

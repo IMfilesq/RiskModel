@@ -54,6 +54,8 @@ class FRTBResults:
 
 @dataclass(frozen=True)
 class TestResult:
+    """Stores pre- and post-volatility diagnostic and normality test results"""
+
     pre_vol_arch: pd.DataFrame
     pre_vol_statio: pd.DataFrame
     pre_vol_autocorr: pd.DataFrame
@@ -65,6 +67,8 @@ class TestResult:
 
 @dataclass(frozen=True)
 class GarchResult:
+    """Stores fitted GARCH parameter estimates and p-values"""
+
     pvals: pd.DataFrame
     coefs: pd.DataFrame
 
@@ -78,6 +82,8 @@ class DistResult:
 
 @dataclass(frozen=True)
 class SingleFigResult:
+    """Stores individual histogram, PPF, CDF, and PDF plots per ticker"""
+
     hist: dict[str, Figure]
     quantile: dict[str, Figure]
     dist: dict[str, Figure]
@@ -86,6 +92,8 @@ class SingleFigResult:
 
 @dataclass(frozen=True)
 class FigResult:
+    """Stores individual and stacked diagnostic plots per ticker"""
+
     single: SingleFigResult
     multi: dict[str, Figure]
 
@@ -115,6 +123,8 @@ class ModelResult:
 
 @dataclass(frozen=True)
 class BackRunResult:
+    """Stores VaR, ES, ES quantiles, and actual returns from a backtest run"""
+
     var: pd.DataFrame
     es: pd.DataFrame
     es_quantile: pd.DataFrame
@@ -123,12 +133,16 @@ class BackRunResult:
 
 @dataclass
 class FrtbPlots:
+    """Stores FRTB rolling exceptions plots for 99% and 97.5% VaR levels"""
+
     plt099: Figure
     plt0975: Figure
 
 
 @dataclass
 class BacktestResult:
+    """Stores all the data, metrics, and plots from a backtest run"""
+
     back_data: BackRunResult
     back_metrics_result: BackMetrics
     frtb_plots: FrtbPlots | None

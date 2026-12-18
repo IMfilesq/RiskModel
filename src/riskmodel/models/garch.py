@@ -99,12 +99,14 @@ def garch_selection(
 
 def get_pvals(garch_models: dict[str, ARCHModelResult]) -> pd.DataFrame:
     """Gets pvalues for GARCH coefficients"""
+
     pvals = {ticker: model.pvalues for ticker, model in garch_models.items()}
     return pd.DataFrame(pvals)
 
 
 def get_params(garch_models: dict[str, ARCHModelResult]) -> pd.DataFrame:
     """Gets coefficients of fitted GARCH models"""
+
     params_dct = {ticker: model.params for ticker, model in garch_models.items()}
     df = pd.DataFrame(params_dct)
     if "alpha[1]" in df.index and "beta[1]" in df.index:
@@ -115,7 +117,8 @@ def get_params(garch_models: dict[str, ARCHModelResult]) -> pd.DataFrame:
 
 
 def get_std_residuals(garch_models: dict[str, ARCHModelResult]) -> MarketData:
-    """Gets coefficients of fitted GARCH models"""
+    """Gets standardized residuals of fitted GARCH models"""
+
     resid_dct = {ticker: model.std_resid for ticker, model in garch_models.items()}
     resid_dct = pd.DataFrame(resid_dct).dropna()
     return MarketData(resid_dct)
@@ -123,5 +126,6 @@ def get_std_residuals(garch_models: dict[str, ARCHModelResult]) -> MarketData:
 
 def get_scaling(garch_models: dict[str, ARCHModelResult]) -> dict[str, float]:
     """Gets scaling factors for each ticker"""
+
     scaling_factors = {ticker: model.scale for ticker, model in garch_models.items()}
     return scaling_factors

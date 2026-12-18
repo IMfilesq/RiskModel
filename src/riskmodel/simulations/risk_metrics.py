@@ -11,6 +11,7 @@ def metrics(
     es_level: tuple[float, ...],
     var_level: tuple[float, ...],
 ) -> RiskMeasures:
+    """Unscales simulated log-returns, aggregates them into weighted portfolio simple returns, and returns VaR and ES risk measures"""
 
     data = unscale(data, scaling_factors)
     data = np.exp(data) - 1
