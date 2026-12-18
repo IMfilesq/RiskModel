@@ -1,6 +1,6 @@
 ---
 title: "Model Ryzyka Rynkowego w Standardzie FRTB"
-date: "10.12.2026"
+date: "18.12.2026"
 author: "Igor Misterowicz, Filip Michewicz"
 lang: pl
 fig-align: center
@@ -11,6 +11,7 @@ link-citations: true
 format:
   pdf:
     fig-format: pdf
+    fig-pos: "H"
     fontsize: 12pt
     tbl-cap-location: top
     fig-cap-location: bottom
@@ -29,6 +30,16 @@ format:
         - bottom=25mm
         - left=25mm
         - right=25mm
+crossref:
+  fig-prefix: "Wykres"
+  fig-title: "Wykres"
+  custom:
+    - kind: float
+      key: rys
+      reference-prefix: "Rysunek"
+      caption-prefix: "Rysunek"
+      latex-env: rysunek
+      latex-list-of-description: "Spis rysunków"
 ---
 
 ```{python}
@@ -75,7 +86,7 @@ W ramach pracy zaprojektowane i zbudowane zostało ogólnodostępne repozytorium
 
 ## Opis danych
 
-Aktywa użyte do budowy modelu znajdują się w tabeli [-@tbl-assets]. Zostały dobrane tak, aby były możliwie różnorodne, reprezentując jednocześnie typowe elementy portfela inwestycyjnego. Przypisaliśmy im jednakowe wagi. Wszystkie, poza Bitcoinem, są funduszami typu ETF (*Exchange Traded Fund*). Dane dzienne pobraliśmy z portalu *Stooq.pl*, pozostawiliśmy wyłącznie daty, w których wszystkie aktywa były notowane jednocześnie. Najwcześniejsze notowanie to 19.07.2010, a najpóźniejsze 09.11.2026. Architekturę modelu dostosowywaliśmy do pierwszych 1000 dni, natomiast testy wsteczne były przeprowadzane od 1001 dnia do 09.11.2026. Liczba ta zapewnia elastyczność w dopasowywaniu do warunków panujących na rynku, ale jednocześnie pozwala na stabilne dopasowanie ogonów rozkładów strat.
+Aktywa użyte do budowy modelu znajdują się w \hyperref[tbl-assets]{Tabeli \ref*{tbl-assets}}. Zostały dobrane tak, aby były możliwie różnorodne, reprezentując jednocześnie typowe elementy portfela inwestycyjnego. Przypisaliśmy im jednakowe wagi. Wszystkie, poza Bitcoinem, są funduszami typu ETF (*Exchange Traded Fund*). Dane dzienne pobraliśmy z portalu *Stooq.pl*, pozostawiliśmy wyłącznie daty, w których wszystkie aktywa były notowane jednocześnie. Najwcześniejsze notowanie to 19.07.2010, a najpóźniejsze 09.11.2026. Architekturę modelu dostosowywaliśmy do pierwszych 1000 dni, natomiast testy wsteczne były przeprowadzane od 1001 dnia do 09.11.2026. Liczba ta zapewnia elastyczność w dopasowywaniu do warunków panujących na rynku, ale jednocześnie pozwala na stabilne dopasowanie ogonów rozkładów strat.
 
 ```{python}
 #| label: tbl-assets
@@ -105,9 +116,9 @@ GT(df)
 
 Standardowym sposobem na przygotowanie notowań giełdowych do modelowania jest transformacja na zwroty logarytmiczne $r_i$:
 
-$$r_i = \log\left(\frac{x_i}{x_{i-1}}\right),$$
+$$r_t = \log\left(\frac{P_t}{P_{t-1}}\right),$$
 
-gdzie $x_i$ to cena rynkowa jednostki aktywa w dniu $i$.
+gdzie $P_t$ to cena rynkowa jednostki aktywa w dniu $t$.
 
 Transformacja ta często pozwala uzyskać stacjonarność danych.
 
@@ -122,7 +133,7 @@ Dane stacjonarne charakteryzują się tym, że zarówno wariancja (zmienność) 
 ### Test KPSS
 
 Test Kwiatkowskiego–Phillipsa–Schmidta–Shina (KPSS) [@kpss1992] weryfikuje stacjonarność szeregu. Zakładamy, że szereg można rozłożyć na trend deterministyczny, błądzenie losowe i stacjonarny szum:
-$$y_t = \alpha + \xi t + w_t + e_t, \qquad w_t = w_{t-1} + \eta_t, \quad \eta_t \sim (0, \sigma_\eta^2),$$
+$$y_t = \alpha + \xi t + w_t + e_t, \qquad w_t = w_{t-1} + \eta_t, \quad \eta_t \sim \text{i.i.d }(0, \sigma_\eta^2),$$
 
 gdzie $\alpha + \xi t$ to stała i trend deterministyczny, $w_t$ to składnik błądzenia losowego, a $e_t$ to stacjonarny szum.
 
@@ -179,7 +190,7 @@ gdzie $T$ to liczba obserwacji, a $\hat{\rho}_k$ to autokorelacja próbkowa rzę
 
 ## Heteroskedastyczność warunkowa
 
-Naturalnie charakteryzuje ona dane finansowe ze względu na występowanie zarówno okresów podwyższonej (strach lub chciwość), jak i obniżonej zmienności (spokój na rynku). Formalnie występuje ona, jeżeli wariancja warunkowa
+Naturalnie charakteryzuje ona dane finansowe ze względu na występowanie zarówno okresów podwyższonej zmienności (strach lub chciwość), jak i obniżonej (spokój na rynku). Formalnie występuje ona, jeżeli wariancja warunkowa
 
 $$\operatorname{Var}(\varepsilon_t \mid \mathcal{F}_{t-1}) = \sigma_t^2$$
 
@@ -187,7 +198,7 @@ nie jest stała, lecz zależy od dotychczasowej historii szeregu. Tu $\varepsilo
 
 ### Test Engle'a
 
-Test Engle'a [@engle1982] weryfikuje obecność efektu ARCH, który implikuje heteroskedastyczność danych. Zakładamy model ARCH($p$) dla reszt $\varepsilon_t = \sigma_t z_t$, gdzie $z_t \sim \text{i.i.d.}(0,1)$:
+Test Engle'a [@engle1982] weryfikuje obecność efektu ARCH, który implikuje heteroskedastyczność danych. Zakładamy model ARCH($p$) dla reszt $\varepsilon_t = \sigma_t z_t$, gdzie $z_t \sim \text{i.i.d. }(0,1)$:
 $$\sigma_t^2 = \omega + \sum_{i=1}^{p} \alpha_i\, \varepsilon_{t-i}^2.$$
 
 Hipotezy:
@@ -197,7 +208,7 @@ Hipotezy:
 
 ## Normalność
 
-Dane są normalne, jeżeli pochodzą z rodziny rozkładów normalnych. Ze względu na wygodne własności teoretyczne takich danych przyjęcie założenia o normalności znacznie upraszcza modelowanie. Poprawna identyfikacja, czy dane pochodzą z rozkładu normalnego, jest kluczowa, ponieważ jego nieuzasadnione użycie grozi niedoszacowaniem prawdopodobieństwa ekstremalnych strat.
+Dane są normalne, jeżeli pochodzą z rodziny rozkładów normalnych. Ze względu na wygodne własności teoretyczne takich danych, przyjęcie założenia o normalności znacznie upraszcza modelowanie. Poprawna identyfikacja, czy dane pochodzą z rozkładu normalnego, jest kluczowa, ponieważ jego nieuzasadnione użycie grozi niedoszacowaniem prawdopodobieństwa ekstremalnych strat.
 
 ### Test Shapiro–Wilka
 
@@ -222,13 +233,220 @@ $$\mathrm{JB} = \frac{T}{6}\left(S^2 + \frac{(K-3)^2}{4}\right) \;\overset{H_0}{
 
 Dla rozkładu normalnego $S = 0$ oraz $K = 3$, więc duże wartości statystyki świadczą o odstępstwie od normalności.
 
+## Rozkład semiparametryczny
+
+Rozkład danych finansowych charakteryzuje się grubymi, najczęściej asymetrycznymi ogonami, które opisują występujące okresy bessy oraz hossy. Z tego też powodu niełatwo jest znaleźć rozkład, który poprawnie opisałby wykorzystywane dane. Przykładowo:
+
+-   rozkład normalny - cienkie ogony,
+-   rozkład t-Studenta - symetryczne ogony,
+-   skośny rozkład t-Studenta - jednakowy indeks ogonów (taka sama asymptotyczna szybkość zanikania prawdopodobieństwa),
+-   asymetryczny rozkład $\alpha$-stabilny- brak jawnej postaci funkcji gęstości i dystrybuanty, oraz nieskończona wariancja dla $\alpha<2$,
+-   rozkład empiryczny - brak ekstrapolacji poza najgorszą/najlepszą obserwację w próbie.
+
+W związku z tym stosuje się metodę **analizy wartości ekstremalnych** (EVT, dział statystyki zajmujący się modelowaniem skrajnych odchyleń w rozkładach prawdopodobieństwa), jaką jest **Peaks Over Threshold** (POT). Polega ona na modelowaniu obserwacji przekraczających ustalony próg $u$, zamiast korzystać z maksimów/minimów obserwacji. W podejściu stosowanym dla finansowych szeregów czasowych metodę POT wykorzystuje się bezpośrednio do modelowania ogonów standaryzowanych reszt modelu GARCH [@mcneil2000].
+
+Definiujemy **warunkową dystrybuantę nadwyżek** zmiennej losowej $X$ jako
+
+$$
+F_u(y) = \mathbb{P}\left(X-u \leq y \mid X > u\right) = \frac{F(u+y)-F(u)}{1-F(u)}.
+$$
+Powyższy wzór opisuje górny ogon rozkładu $\left(X>u\right)$. W przypadku dolnego ogona nadwyżki definiuje się analogicznie jako $y=u_l-X,\ X<u_l, \ u_l \text{ - niski próg}$.
+
+Zgodnie z **twierdzeniem Pickandsa-Balkemy-de Haana**, dla szerokiej klasy dystrybuant $F$ i dostatecznie wysokiego progu $u$, $F_u$ jest dobrze przybliżona przez **uogólniony rozkład Pareto**. Formalnie, można znaleźć taką funkcję $\beta(u)>0$, że zachodzi:
+
+$$
+\lim_{u \rightarrow x_0} \sup_{0 \leq y < x_0-u} \left|F_u(y)-G_{\xi,\beta(u)}(y)\right| = 0, \quad \text{gdzie } \ x_0 = \sup\left\{x \in \mathbb{R}:F(x)<1\right\} \leq \infty
+$$
+
+Dystrybuanta uogólnionego rozkładu Pareto (Generalized Pareto Distribution - GPD):
+$$
+G_{\xi,\sigma}(y) =
+\begin{cases}
+1 - \left(1+\xi\frac{y}{\sigma}\right)^{\frac{-1}{\xi}} &\text{dla } \ \xi \neq 0, \\
+1 - \exp\left(-\frac{y}{\sigma}\right) &\text{dla } \ \xi = 0,
+\end{cases}
+$$
+
+gdzie $\sigma=\beta(u)>0$, $u$ ustalone, a $y$ spełnia warunek $y \ge 0$ dla $\xi \ge 0$ oraz $0 \leq y \leq -\sigma/\xi$ dla $\xi < 0$.
+
+Aby poprawnie opisać rozkład reszt, zbudowano rozkład **semiparametryczny**, łączący podejście parametryczne i nieparametryczne. Po ustaleniu progów kwantylowych $q_l,q_u\in(0;1)$ oraz odpowiadających im wartości $v_l,v_u$, skorzystano z wcześniej przytoczonego twierdzenia i dopasowano parametrycznie ogony dolny dla $x<v_l$ oraz górny dla $x>v_u$. Są one dopasowywane oddzielnie tak, aby móc uwzględnić ich poprzednio wspomnianą asymetryczność. Centralna część jest przybliżana nieparametrycznie znormalizowanym histogramem, co pozwala uwzględnić historyczne zachowanie reszt. Szerokość przedziałów określono na podstawie **zasady Freedmana-Diaconisa**: $h=2\frac{\text{IQR(x)}}{\sqrt[3]{n}}$.
+
+\newpage
+
+::: {#rys-xlpfig}
+```{python}
+model_result.fig.multi["XLP"]
+```
+Histogram, funkcja gęstości, dystrybuanta oraz funkcja kwantylowa standaryzowanych reszt XLP
+:::
+
+Różnice w słupkach histogramu oraz funkcji gęstości na \hyperref[rys-xlpfig]{Rysunku \ref*{rys-xlpfig}} wynikają z odmiennej skali osi pionowej (liczebność obserwacji wobec znormalizowanej gęstości) oraz zakresu danych - pierwszy korzysta ze wszystkich reszt, natomiast drugi jedynie z centralnych 90%. Na wykresie gęstości widoczna jest również asymetria ogonów, a dystrybuanta oraz jej odwrotność są ciągłe (w szczególności część centralna jest kawałkami liniowa).
+
+## Vine copula
+
+W przypadku rynków finansowych poszczególne notowania są ze sobą często powiązane. Powiązania te mogą mieć różny charakter oraz siłę. Przykład: niech zmienne losowe $X$ - cena paliwa, $Y$ - zyski linii lotniczych, $Z$ - zyski spółek paliwowych. Mamy następujące zależności:
+
+- $X$ i $Y$ - asymetryczna zależność ujemna: przy wzroście cen paliwa zyski linii lotniczych spadają, przy spadku zaś rosną one nieznacznie,
+- $X$ i $Z$ - symetryczna zależność dodatnia: zarówno przy spadkach, jak i wzrostach, poruszają się podobnie,
+- $Y$ i $Z$ - asymetryczna zależność tylko w kryzysie (ekstremum): w normalnych warunkach niezależne, ale podczas krachów notują straty jednocześnie.
+
+Modelowanie takich zależności określa **twierdzenie Sklara** [@aas2009] - dowolny wielowymiarowy rozkład łączny można zapisać przy pomocy jednowymiarowych dystrybuant brzegowych oraz **copuli**, która opisuje zależności między poszczególnymi zmiennymi:
+\begin{align*}
+F\left(x_1,\dots,x_n\right)&=\mathbb{P}\left[X_1\leq x_1,\dots,X_n\leq x_n\right]\\ &= \mathbb{P}\left[F_1\left(X_1\right)\leq F_1\left(x_1\right),\dots,F_n\left(X_n\right)\leq F_n\left(x_n\right)\right]\\ &= C\left(F_1\left(x_1\right),\dots,F_n\left(x_n\right)\right),
+\end{align*},
+gdzie $F_1,\dots,F_n$ są ciągłe (co gwanratuje jednoznaczność copuli C).
+
+**Copulą** nazywamy wielowymiarową dystrybuantę łącznego rozkładu prawdopodobieństwa, której wszystkie rozkłady brzegowe mają rozkład $U\left[0;1\right]$. Jej konstrukcja opiera się na zastosowaniu transformacji całkowo-probabilistycznej \newline $\left(Y=F(X) \sim U\left[0;1\right], \ F - \text{ciągła dystrybuanta zmiennej losowej } X\right)$. \newline Dodatkowo gęstość:
+$$
+f(x_1,\dots,x_n)=c\left(F_1\left(x_1\right),\dots,F_n\left(x_n\right)\right)\cdot\prod_{i=1}^nf_i\left(x_i\right)
+$$
+
+Ograniczeniem klasycznych copul wielowymiarowych jest założenie, że każda para zmiennych zachowuje się tak samo w przypadku copul jednoparametrowych, oraz wspólne zachowanie w ekstremach w przypadku wieloparametrowym. Nawiązując do poprzedniego przykładu, różnice w sile, zależnościach oraz symetriach zmiennych losowych $X$, $Y$ i $Z$ powodują, że copula niepoprawnie opisze ich zachowanie względem siebie. Należy więc rozszerzyć to pojęcie i skorzystać z **vine copuli**.
+
+**Vine copula** pozwala opisywać wielowymiarowe zależności jako sekwencje copul dwuwymiarowych [@aas2009]:
+
+- na pierwszym poziomie łączymy pary bezpośrednio,
+- na kolejnych poziomach modelujemy zależności warunkowe, po uwzględnieniu wpływu zmiennych z poprzedniego poziomu (łączone pary zmiennych muszą być warunkowane przez ten sam wektor zmiennych).
+
+Konstrukcja matematyczna opiera się zatem na dekompozycji poszczególnych gęstości na odpowiednie iloczyny gęstości warunkowych.
+
+$$
+f\left(x_1,\dots,x_n\right)=f\left(x_n\right) \cdot f\left(x_{n-1}\mid x_n\right) \cdot f\left(x_{n-2}\mid x_n,x_{n-1}\right)\cdots f\left(x_1\mid x_n,\dots,x_2\right).
+$$
+
+**Dekompozycja gęstości warunkowej**:
+
+$$
+f\left(x\mid \mathbf{v}\right)=c_{xv_j\mid \mathbf{v}_{-j}}\left(F\left(x\mid \mathbf{v}_{-j}\right),F\left(v_j\mid \mathbf{v}_{-j}\right)\right) \cdot f\left(x\mid \mathbf{v}_{-j}\right),
+$$
+
+gdzie $v_j$ to wybrany element wektora warunkującego $\mathbf{v}$, a $\mathbf{v}_{-j}$ - wektor $\mathbf{v}$ pozbawiony elementu $v_j$.
+
+- **Założenie upraszczające**: copula $c_{xv_j|\mathbf{v}_{-j}}$ nie zależy bezpośrednio od wartości $\mathbf{v}_{-j}$, a jedynie od swoich argumentów $F(x|\mathbf{v}_{-j})$ i $F(v_j|\mathbf{v}_{-j})$.
+- \textbf{$\boldsymbol{h}$-funkcje} (dla $u_i = F_i(x_i)$) pozwalają wyznaczać dystrybuanty warunkowe rekurencyjnie [@aas2009]:
+$$
+h(u_i, u_j) = F(u_i|u_j) = \frac{\partial C_{ij}(u_i, u_j)}{\partial u_j}.
+$$
+
+W ramach ilustracji powyższej dekompozycji, rozważmy przypadek zmiennych losowych $X,Y,Z$ połączonych vine copulą. Przykładowa gęstość łączna:
+\begin{align*}
+f\left(x,y,z\right)=f_X\left(x\right)f_Y\left(y\right)f_Z\left(z\right) &\cdot c_{XZ}\left(u_x,u_z\right)c_{YZ}\left(u_y,u_z\right) \\ &\cdot c_{XY \mid Z}\left(h_{X\mid Z}\left(u_x,u_z\right),h_{Y\mid Z}\left(u_y,u_z\right)\right).
+\end{align*}
+
+- Poziom 1: copule $c_{XZ},c_{YZ}$ opisują bezpośrednią zależność odpowiednio między $X$ a $Z$ oraz $Y$ a $Z$,
+- $h$-funkcje $h_{X\mid Z}\left(u_x,u_z\right),h_{Y\mid Z}\left(u_y,u_z\right)$ odfiltrowują wspólną zależność od $Z$ (wyznaczają dystrybuanty warunkowe przy znanej wartości $Z$),
+- Interpretacja  $c_{XY \mid Z}$: opisuje zależność między $X$ a $Y$, uwzględniając ich zależności od $Z$. Ponieważ bezpośrednie zależności od $Z$ zostały ujęte w $c_{XZ}$ i $c_{YZ}$, warunkowanie uchwyca wyłącznie pozostałą zależność między $X$ a $Y$ (bez podwójnego uwzględniania zmiennej $Z$).
+
+Wyróżnia się trzy struktury vine copuli:
+
+- **Canonical-vine** (**C-vine**) - wybierana jest zmienna centralna, z którą łączone są pozostałe zmienne,
+- **Drawable-vine** (**D-vine**) - zmienne są połączone sekwencyjnie, struktura ma więc postać łańcuchową,
+- **Regular-vine** (**R-vine**) - elastyczna struktura nienarzucająca sztywnego układu połączeń.
+
+W praktyce na rynku bardzo rzadko da się ułożyć aktywa w łańcuch bądź znaleźć jedno centralne, od którego zależą pozostałe. W projekcie skorzystano zatem z budowy R-vine.
+
+**Dobór struktury drzew**:
+
+1. Dla każdego poziomu wyznaczamy macierz zależności (w naszym przypadku z użyciem bezwzględnej wartości estymatora \textbf{$\boldsymbol{\tau}$ Kendalla}, wyznaczanej na podstawie dystrybuant dla drzewa $k=1$ oraz poprzez $h$-funkcje dla $k\ge2$).
+2. Szukamy **maksymalnego drzewa rozpinającego** - podzbioru krawędzi spójnego, nieskierowanego grafu ważonego, który łączy wszystkie wierzchołki bez tworzenia cykli i ma największą możliwą sumę wag krawędzi.
+3. Kolejne drzewa budujemy łącząc ze sobą tylko pary krawędzi mające wspólny element z poprzedniego poziomu.
+3. W nowym drzewie wierzchołkami staja się krawędzie drzewa poprzedniego i łączymy tylko te, które współdzielą wspólny wierzchołek.
+
+\textbf{$\boldsymbol{\tau}$ Kendalla} - miara zależności monotonicznej między dwoma zmiennymi losowymi, przyjmująca wartości z przedziału $[-1;1]$. W kategorii funkcji copuli (dla rozkładów ciągłych) wyraża się wzorem:
+$$
+\tau=4\iint_{[0;1]^2}C(u,v)\,\mathrm{d}C(u,v)-1
+$$
+
+Jednak rzeczywista copula $C$ nie jest znana, a $\tau$ wyznaczamy jeszcze przed wyborem odpowiedniej rodziny. W praktyce korzysta się z nieparametrycznego estymatora opartego na rangach obserwacji:
+$$
+\hat{\tau} = \frac{n_c - n_d}{\binom{n}{2}},
+$$
+gdzie $n_c$ oznacza liczbę par zgodnych dni $(i,j)$ ($i < j$), dla których $(x_i - x_j)(y_i - y_j) > 0$, a $n_d$ - liczbę par niezgodnych ($(x_i - x_j)(y_i - y_j) < 0$). Wzór ten nie uwzględnia wartości powiązanych (remisów), jednak operując na rozkładach ciągłych prawdopodobieństwo ich uzyskania wynosi zero.
+
+:::{#tbl-families}
+```{=latex}
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l c >{\centering\arraybackslash}p{2.8cm} >{\raggedright\arraybackslash}p{6.5cm}}
+\toprule
+Rodzina & Symetria & Zależność w ogonach & Rola w modelu \\
+\midrule
+Niezależności & - & Brak & Upraszcza model, gdy dana para nie wykazuje istotnej zależności \\
+\addlinespace[4pt]
+Gaussa & Symetryczna & Brak & Oddaje liniowe zależności w normalnych (nieekstremalnych) warunkach rynkowych \\
+\addlinespace[4pt]
+t-Studenta & Symetryczna & Dolny i górny (jednakowe) &  Modeluje jednoczesne skrajne obserwacje w obu kierunkach \\
+\addlinespace[4pt]
+BB1 & Asymetryczna & Dolny i górny (różne siły) & Dwuparametrowa, pozwala odwzorowować różne siły zależności podczas bessy i hossy \\
+\addlinespace[4pt]
+Gumbela & Asymetryczna & Górny (przy rotacji: jeden wybrany ogon) & Modeluje silne zależności wyłącznie w jednym ekstremum \\
+\bottomrule
+\end{tabular}
+\end{center}
+```
+Przegląd rodzin copul wybranych do projektu
+:::
+
+\hyperref[tbl-families]{Tabela \ref*{tbl-families}} zawiera opisy rodzin copul wykorzystywanych w projekcie [@joe2014]. W literaturze jest ich znacznie więcej, jednak z uwagi na ograniczenie złożoności obliczeniowej wybór zawężono do zestawu, który pozwoli jak najwierniej odwzorować rzeczywiste zachowania rynku. Dopuszczalne są również rotacje (90, 180 oraz 270 stopni), umożliwiające uchwycenie zależności w dolnych ogonach oraz zależności ujemne. Dla danej pary aktywów rodzina dobierana jest na podstawie kryterium BIC.
+
+## Symulacje Monte Carlo
+
+Zastosowana symulacja MC jest algorytmem rekurencyjnym powtarzanym $M=10^4$ razy. Dodatkowo kroki 1-3 są wykonywane dla każdego dnia $h=1,\dots,H$, gdzie $H$ - horyzont prognozy. W iteracji $m \in \left\{1,\dots,10^4\right\}$:
+
+1. Dla każdego $h$ losowany jest wektor losowy z vine copuli:
+$$
+u^{(m)}_{T+h} = \left(u^{(m)}_{1,T+h},\dots,u^{(m)}_{7,T+h}\right) \in (0;1)^7
+$$
+Wektory są losowane niezależnie dla kolejnych dni.
+2. Każda składowa tego wektora jest przekształcana za pomocą funkcji kwantylowej dopasowanego rozkładu semiparametrycznego:
+$$
+z^{(m)}_{i,T+h} = F^{-1}_i\left(u^{(m)}_{i,T+h}\right), \ i=1,\dots,7
+$$
+3. Rekurencyjnie wyznaczamy zmienność oraz zwroty:
+\begin{gather*}
+\left(\sigma^{(m)}_{i,T+h}\right)^2 = \omega_i + \sum_{a=1}^p\alpha_{a,i}\left(\varepsilon^{(m)}_{i,T+h-a}\right)^2 + \sum_{b=1}^q\beta_{b,i}\left(\sigma^{(m)}_{i,T+h-b}\right)^2\\
+\varepsilon^{(m)}_{i,T+h} = \sigma^{(m)}_{i,T+h} \cdot z^{(m)}_{i,T+h}\\
+r^{(m)}_{i,T+h} = \mu_i + \varepsilon^{(m)}_{i,T+h}
+\end{gather*}
+Gdy $T+h-a\leq T$, we wzorze na $\left(\sigma^{(m)}_{i,T+h}\right)^2$ występują znane wartości $\varepsilon_{i,T+h}$, można więc pominąć składnik $(m)$ informujący o numerze iteracji. Analogicznie, gdy $T+h-b\leq T$, to znamy wartości $\left(\sigma_{i,T+h-b}\right)^2$
+4. Dla każdego aktywa sumujemy dzienne logarytmiczne stopy zwrotu:
+$$
+r^{(m)}_i = \sum_{j=1}^H r^{(m)}_{i,T+j} = \sum_{j=1}^H \left[\log\left(P^{(m)}_{i,T+j}\right)-\log\left(P^{(m)}_{i,T+j-1}\right)\right] = \log\left(P^{(m)}_{i,T+H}\right) - \log\left(P_{i,T}\right)
+$$
+Indeks $(m)$ w ostatnim składniku zostaje pominięty, ponieważ $P_{i,T}$ jest ostatnią obserwacją i pozostaje stała we wszystkich iteracjach symulacji.
+
+5. Logarytmiczne stopy zwrotu przeliczamy na proste stopy zwrotu:
+$$
+R^{(m)}_{i} = \frac{P^{(m)}_{i,T+H}}{P_{i,T}}-1=\exp\left(r^{(m)}_{i}\right)-1
+$$
+6. Wyznaczana jest ostateczna stopa zwrotu z całego portfela, wyrażona jako średnia ważona wagami $w=\left(w_1,\dots,w_7\right)$ $\left(\sum_{i=1}^7w_i=1\right)$:
+$$
+R^{(m)}_{P} = \sum_{i=1}^7w_iR^{(m)}_{i}
+$$
+
+Zbiór wyznaczonych stóp zwrotu $\left\{R^{(1)}_{P},\dots,R^{(M)}_{P}\right\}$ stanowi empiryczny rozkład portfela. Dla zadanego poziomu istotności $\alpha$ wyznaczamy estymatory miar ryzyka:
+
+- **VaR** jako odpowiedni kwantyl
+$$
+\text{VaR}_{1-\alpha} = R_{\left(\left\lfloor\alpha M\right\rfloor\right),P},
+$$
+- **ES** jako średnią ze scenariuszy niewiększych niż VaR (straty równe co najmniej VaR)
+$$
+\text{ES}_{1-\alpha} = \frac{1}{\left\lfloor\alpha M\right\rfloor}\sum_{m=1}^{\left\lfloor\alpha M\right\rfloor}R_{(m),P},
+$$
+gdzie $R_{(1),P}\leq R_{(2),P}\leq\dots\leq R_{(M),P}$ - statystyki pozycyjne.
+
 ## Testowanie poprawności wyznaczonego VaR
 
 Przy założeniu poprawności modelu $\text{VaR}_{1-\alpha}$ oraz niezależności kolejnych przekroczeń (wspieranej odpowiednim przygotowaniem danych przed modelowaniem strat oraz weryfikacją na rozłącznych oknach prognoz) liczba przekroczeń w próbie o długości $n$ ma rozkład $\mathcal{B}(n, \alpha)$. Umożliwia to weryfikację, czy rzeczywiste prawdopodobieństwo przekroczenia $p$ odpowiada założonemu poziomowi $\alpha$, poprzez test hipotez $H_0: p = \alpha$ przeciwko $H_1: p \neq \alpha$. W naszej pracy zastosowaliśmy dokładny test dwumianowy [@kupiec1995].
 
+\newpage
+
 # Wyniki
 
-W dalszej części pracy, na potrzeby testów statystycznych, przyjmujemy standardowy poziom istotności $\alpha = 0{,}05$.
+W dalszej części pracy, na potrzeby testów statystycznych, przyjmujemy standardowy poziom istotności $\alpha = 0.05$.
 
 ## Modelowanie
 
@@ -237,12 +455,11 @@ Ta sekcja poświęcona jest analizie statystycznej danych giełdowych oraz diagn
 ### Własności zwrotów logarytmicznych
 
 W pierwszej kolejności przekształciliśmy dane na zwroty logarytmiczne.
+W \hyperref[tbl-pre-vol-statio]{Tabeli \ref*{tbl-pre-vol-statio}} znajdują się $p$-wartości testów stacjonarności. Wnioskujemy, że zwroty logarytmiczne są stacjonarne, co umożliwia dalsze modelowanie i analizę. Wykorzystywana przez nas implementacja testu KPSS ucina wartości powyżej $0.1$ do progu $0.1$, jednak przy przyjętym poziomie istotności nie wpływa to na interpretację wyników.
 
-W tabeli [-@tbl-pre-vol-statio] znajdują się $p$-wartości testów stacjonarności. Wnioskujemy, że zwroty logarytmiczne są stacjonarne, co umożliwia dalsze modelowanie i analizę. Wykorzystywana przez nas implementacja testu KPSS ucina wartości do progu $0{,}1$ w dół, jednak przy przyjętym poziomie istotności nie wpływa to na interpretację wyników.
+\hyperref[tbl-pre-vol-autocorr]{Tabela \ref*{tbl-pre-vol-autocorr}} pokazuje, że dla większości aktywów występują autokorelacje. Jest to efekt niepożądany przy dalszym modelowaniu, jednak dodanie do równania średniej warunkowej (model Ar-GARCH) komponentu AR niskich rzędów nie poprawiło sytuacji. Ostatecznie, aby uniknąć ryzyka związanego z niestabilnością modeli wyższych rzędów, postanowiliśmy nie dodawać komponentu AR.
 
-Tabela [-@tbl-pre-vol-autocorr] pokazuje, że dla większości aktywów występują autokorelacje. Jest to efekt niepożądany przy dalszym modelowaniu, jednak dodanie do równania GARCH komponentu AR niskich rzędów nie poprawiło sytuacji. Ostatecznie, aby uniknąć ryzyka związanego z niestabilnością modeli wyższych rzędów, postanowiliśmy nie dodawać komponentu AR.
-
-Na podstawie tabeli [-@tbl-pre-vol-arch] wnioskujemy, że wszystkie aktywa wykazują silne efekty ARCH, co uzasadnia przejście do modeli z rodziny GARCH w kolejnych etapach projektu. $p$-wartości zostały wyznaczone w dwóch wariantach testu i oba jednoznacznie wskazują na heteroskedastyczność.
+Na podstawie \hyperref[tbl-pre-vol-arch]{Tabeli \ref*{tbl-pre-vol-arch}} wnioskujemy, że wszystkie aktywa wykazują silne efekty ARCH, co uzasadnia przejście do modeli z rodziny GARCH w kolejnych etapach projektu. $p$-wartości zostały wyznaczone w dwóch wariantach testu i oba jednoznacznie wskazują na heteroskedastyczność.
 
 ```{python}
 #| label: tbl-pre-vol-statio
@@ -277,18 +494,72 @@ df_lb = model_result.test.pre_vol_arch.reset_index(names="Test")
 )
 ```
 
+### Dopasowanie modeli GARCH
+
+```{python}
+#| label: tbl-garch-params
+#| tbl-cap: "Oszacowania parametrów modeli GARCH(1,1)"
+#| output: asis
+
+garch_labels = {
+  "Const": r"$\mu$",
+  "omega": r"$\omega$",
+  "alpha[1]": r"$\alpha$",
+  "beta[1]": r"$\beta$",
+  "alpha[1] + beta[1]": r"$\alpha+\beta$",
+}
+
+df_gpar = model_result.garch.coefs.rename(index=garch_labels)
+df_gpar.index.name = "Parametr"
+
+for col in df_gpar.columns:
+  df_gpar[col] = df_gpar[col].map(lambda x: f"${x:.4f}$")
+
+print(df_gpar.to_markdown(
+  disable_numparse=True,
+  colalign=("left",)+("right",)*len(df_gpar.columns)))
+```
+
+Suma $\alpha+\beta$ jest związana z trwałością szoków zmienności modelu - im bliżej jedności, tym wolniej zmienność wygasa i tym dłużej rynek wraca do stanu równowagi. Gdy $\alpha+\beta<1$, zmienność wraca do swojego długookresowego poziomu, zależnego od $\omega$. Warunek ten spełnia każde aktywo w \hyperref[tbl-garch-params]{Tabeli \ref*{tbl-garch-params}} poza BTCUSD, dla którego osiągnięta suma wynosi dokładnie jeden. Oznacza to brak powrotu do średniej - wstrząsy zmienności nie zanikają, a oczekiwana wariancja warunkowa rośnie. Jest to związane ze wczesną, niestabilną fazą rozwoju rynku kryptowalut. W kontekście całego projektu nie stanowi to jednak istotnego problemu, gdyż w kolejnych oknach rynek ten się stabilizuje, a co za tym idzie wartość tej sumy spada poniżej jedynki. W przypadku każdego aktywa dominuje wpływ poprzednich wariancji.
+
+```{python}
+#| label: tbl-garch-pvals
+#| tbl-cap: "$p$-wartości parametrów modeli GARCH(1,1)"
+#| output: asis
+
+def pval(x):
+  return r"$<0.0001$" if x<0.0001 else f"${x:.4f}$"
+
+df_gpv = model_result.garch.pvals.rename(index=garch_labels)
+df_gpv.index.name = "Parametr"
+
+for col in df_gpv.columns:
+  df_gpv[col] = df_gpv[col].map(pval)
+
+print(df_gpv.to_markdown(
+  disable_numparse=True,
+  colalign=("left",)+("right",)*len(df_gpv.columns)))
+```
+
+Analizując $p$-wartości parametrów modeli GARCH(1,1) w \hyperref[tbl-garch-pvals]{Tabeli \ref*{tbl-garch-pvals}} można zauważyć, że parametr $\beta$ jest istotny statystycznie dla każdego badanego aktywa. Oznacza to silne grupowanie się zmienności i istotną zależność bieżącej wariancji od jej wartości z poprzedniego dnia. Parametr $\alpha$ jest również istotny, za wyjątkiem Bitcoina (dla którego osiąga największą wartość) oraz złota. Może to być spowodowane przez słabą zależność zmienności tych aktywów od pojedynczych szoków lub przez niestabilność skoków, która zwiększa błąd standardowy estymatora (szczególnie w przypadku Bitcoina).
+
+Parametr $\mu$ jest istotny statystycznie dla wszystkich ETF-ów akcyjnych (SPY, QQQ, XLP, XLV), natomiast nie ma podstaw do odrzucenia hipotezy zerowej o nieistotności dla złota oraz obligacji. Wynik ten dobrze odzwierciedla naturę badanych aktywów - rynek akcji wykazuje występowanie dryfu, podczas gdy aktywa defensywne cechują się wartością statystycznie nieodróżnialną od zera. W przypadku Bitcoina wartość jest nieznacznie poniżej poziomu istotności, co związane jest z jego wcześniej wspomnianą dużą zmiennością.
+
+Przekroczenie poziomu istotności przez $p$-wartości dla stałej $\omega$ dla  GLD jest związana z jednoczesnymi wysokimi wartościami zmienności oraz estymowaną wartością bliską zeru. W przypadku BTCUSD mamy do czynienia tylko z pierwszym, a TLT - drugim.
+
 ### Własności standaryzowanych reszt
 
-Na podstawie tabeli [-@tbl-post-vol-statio] wnioskujemy, że standaryzowane reszty pozostały stacjonarne. Jedyną wątpliwość budzi GLD, ponieważ w tym przypadku test KPSS wskazuje na brak stacjonarności.
+Na podstawie \hyperref[tbl-post-vol-statio]{Tabeli \ref*{tbl-post-vol-statio}} wnioskujemy, że standaryzowane reszty pozostały stacjonarne. Jedyną wątpliwość budzi GLD, ponieważ w tym przypadku test KPSS wskazuje na brak stacjonarności.
 
-Ciekawą obserwacją jest to, że standaryzowane reszty wykazują autokorelację jedynie dla BTCUSD oraz TLT. Jedną z możliwych przyczyn jest to, że efekty heteroskedastyczności dla zwrotów logarytmicznych zaniżały $p$-wartości w teście Ljunga–Boxa. $p$-wartości znajdują się w tabeli [-@tbl-post-vol-autocorr].
+Ciekawą obserwacją jest to, że standaryzowane reszty wykazują autokorelację jedynie dla BTCUSD oraz TLT. Jedną z możliwych przyczyn jest to, że efekty heteroskedastyczności dla zwrotów logarytmicznych zaniżały $p$-wartości w teście Ljunga–Boxa. $p$-wartości znajdują się w \hyperref[tbl-post-vol-autocorr]{Tabeli \ref*{tbl-post-vol-autocorr}}.
 
-Tabela [-@tbl-post-vol-arch] jednoznacznie pokazuje, że model GARCH skutecznie usunął efekty heteroskedastyczności z danych.
+\hyperref[tbl-post-vol-arch]{Tabela \ref*{tbl-post-vol-arch}} jednoznacznie pokazuje, że model GARCH skutecznie usunął efekty heteroskedastyczności z danych.
 
-Na podstawie tabeli [-@tbl-normality] wnioskujemy, że dane nie mają rozkładu normalnego. Niektóre z aktywów cechują silne asymetrie, inne posiadają ciężkie ogony. W związku z tym modelowanie standaryzowanych reszt będzie wymagało bardzo elastycznego podejścia.
+Na podstawie \hyperref[tbl-normality]{Tabeli \ref*{tbl-normality}} wnioskujemy, że dane nie mają rozkładu normalnego. Niektóre z aktywów cechują silne asymetrie, inne posiadają ciężkie ogony. W związku z tym modelowanie standaryzowanych reszt będzie wymagało bardzo elastycznego podejścia.
 
 Podsumowując, poza autokorelacjami dla BTCUSD oraz TLT, udało nam się otrzymać dane będące w przybliżeniu niezależnymi o jednakowym rozkładzie. Dzięki temu możemy przejść do modelowania rozkładów poszczególnych aktywów.
 
+Podsumowując, poza autokorelacjami dla BTCUSD oraz TLT, otrzymane standaryzowane reszty są w przybliżeniu nieskorelowane liniowo oraz homoskedastyczne warunkowo, co uzasadnia ich traktowanie jako przybliżenie próby i.i.d. na kolejnych etapach.
 
 ```{python}
 #| label: tbl-post-vol-statio
@@ -331,13 +602,111 @@ df_lb = model_result.test.normality.reset_index(names="Test")
 )
 ```
 
+### Rozkłady semiparametryczne
+
+```{python}
+#| label: tbl-dist-params
+#| tbl-cap: "Estymowane progi i parametry uogólnionego rozkładu Pareto"
+#| output: asis
+
+dist_labels = {
+  "q_l": r"$q_l$",
+  "q_u": r"$q_u$",
+  "v_l": r"$v_l$",
+  "v_u": r"$v_u$",
+  "c_l": r"$\xi_l$",
+  "scale_l": r"$\sigma_l$",
+  "c_u": r"$\xi_u$",
+  "scale_u": r"$\sigma_u$"
+}
+
+df_dpar = model_result.dist.params.rename(index=dist_labels)
+df_dpar.index.name = "Parametr"
+
+for col in df_dpar.columns:
+  df_dpar[col] = df_dpar[col].map(lambda x: f"${x:.4f}$")
+
+print(df_dpar.to_markdown(
+  disable_numparse=True,
+  colalign=("left",)+("right",)*len(df_dpar.columns)))
+```
+
+Parametr $\xi<0$ oznacza ograniczony ogon nadwyżek - w przypadku górnego ogona odpowiada to skończonego maksimum, a dla dolnego - skończone minimum. \hyperref[tbl-dist-params]{Tabela \ref*{tbl-dist-params}} wskazuje taki charakter ogonów dla większości aktywów, z wyjątkiem Bitcoina oraz dolnego ogona dla złota. W tych przypadkach $\xi>0$ - ogon jest ciężki i nieograniczony, co zwiększa zarówno prawdopodobieństwo wystąpienia ekstremalnych odchyleń, jak i ich potencjalną skalę. Wartości w wierszach $q_l$ oraz $q_u$ są jednakowe we wszystkich kolumnach i bliskie ustalonym z góry progom (drobna różnica wynika z indeksowania kwantyli empirycznych), ponieważ progi ogonów zostały z góry ustalone na 5% oraz 95%. Różne wartości $\sigma_l$ i $\sigma_u$ dla poszczególnych aktywów potwierdzają występowanie asymetrii w ogonach.
+
+### Copula
+
+```{python}
+#| label: tbl-copula
+#| tbl-cap: "Parametry copul w estymowanej strukturze R-Vine"
+#| tbl-colwidths: [7.75, 10.5, 14, 9.875, 9.875, 8.5, 10, 8, 8, 13.5]
+#| output: asis
+
+col_labels = {
+    "tree": "Drzewo",
+    "edge": "Krawędź",
+    "tickers": "Aktywa",
+    "conditioning": "Warunki",
+    "family": "Rodzina",
+    "rotation": "Rotacja",
+    "tau": r"$\tau$",
+    "param_1": r"$\theta_1$",
+    "param_2": r"$\theta_2$",
+    "bic": "BIC",
+}
+
+df_cop = model_result.copula.summary
+
+for col in ["tau", "param_1", "param_2", "bic"]:
+    df_cop[col] = df_cop[col].map(lambda x: f"${x:.3f}$" if pd.notna(x) else "-")
+df_cop["tickers"] = df_cop["tickers"].str.replace(" - ", "-", regex=False)
+df_cop["tickers"] = df_cop["tickers"].str.replace("BTCUSD", "BTC", regex=False)
+df_cop["conditioning"] = df_cop["conditioning"].fillna("-")
+df_cop = df_cop.rename(columns=col_labels)
+
+print(r"\begingroup\footnotesize\setlength{\tabcolsep}{3pt}")
+print(df_cop.to_markdown(
+  index=False,
+  disable_numparse=True,
+  colalign=("right",)*len(df_cop.columns)))
+print(r"\endgroup")
+```
+
+W pierwszym drzewie w \hyperref[tbl-copula]{Tabeli \ref*{tbl-copula}} centralnym węzłem jest SPY (najsilniejsze zależności z pozostałymi aktywami). Przez to poziom ten przyjmuje kształt charakterystyczny dla struktury C-vine. Wybór modelu R-vine pozostaje jednak uzasadniony, gdyż nie narzuca on takiego układu w kolejnych drzewach ani w innych oknach czasowych. Dominuje tu symetryczna rodzina t-Studenta, ale występują również BB1 obrócona o 180 stopni dla pary XLV-SPY (odzwierciedlająca silniejsze jednoczesne spadki w trakcie bessy niż wzrosty w trakcie hossy) oraz Gumbela obrócona o 270 stopni dla pary TLT-SPY (silny wzrost TLT przy gwałtownym spadku SPY). Odzwierciedla to zjawisko flight-to-quality - podczas spadków na giełdzie kapitał "ucieka" do bezpiecznych obligacji skarbowych, które zapewniają mniejsze ryzyko kosztem mniejszego zysku. Bitcoin w obu drzewach okazuje się niezależny od sparowanych z nim aktywów. Na drugim poziomie, po uwzględnieniu wpływu SPY (za wyjątkiem Bitcoina, który opiera się na GLD), siła zależności wyraźnie maleje, a wartość bezwzględna estymowanego $\tau$ nie przekracza $0.2$.
+
 ## Testy wsteczne
 
 Testy wsteczne przeprowadzamy, dopasowując model na 1000-dniowym oknie kroczącym. W przypadku 1-dniowego $\text{VaR}$ przesuwamy je o 1 dzień i rekalibrujemy model, a analogicznie dla 10-dniowego $\text{VaR}$ przesuwamy je o 10 dni i ponownie dokonujemy rekalibracji. Dzięki temu uzyskujemy w przybliżeniu niezależne zwroty.
 
+### Wyniki miar ryzyka
+
+```{python}
+#| label: tbl-forecast
+#| tbl-cap: "Prognozowane 10-dniowe miary ryzyka portfela na ostatnim oknie"
+#| output: asis
+
+rm = model_lastdays_result.risk_measures
+rows = []
+
+for v_lvl, v_val, e_val in zip(rm.var_level, rm.var, rm.es):
+    rows.append(
+      {
+        "Poziom ufności": f"{v_lvl * 100:g}%",
+        "VaR": f"{v_val * 100:.2f}%",
+        "ES": f"{e_val * 100:.2f}%",
+      }
+        )
+
+df_risk = pd.DataFrame(rows)
+print(df_risk.to_markdown(
+      index=False,
+      colalign=("left", "right", "right")))
+```
+
+W ostatnim 10-dniowym oknie prognozy (\hyperref[tbl-forecast]{Tabela \ref*{tbl-forecast}}) rzeczywista stopa zwrotu wyniosła $-6.39\%$. Wartość ta przekroczyła próg $\text{VaR}_{97.5\%}$, ale zmieściła się w bardziej konserwatywnym ograniczeniu $\text{VaR}_{99\%}$. Okazała się ona również wyższa od prognozowanych ES (co oznacza mniejszą stratę), co pokazuje, że jej skala nie osiągnęła średniej skrajnej straty.
+
 ### Analiza statystyczna przekroczeń $VaR$
 
-Jak widać w tabelach [-@tbl-tend-var-pvals] oraz [-@tbl-oned-var-pvals], zarówno dla 10-dniowych, jak i 1-dniowych $\text{VaR}$ nie mamy podstaw, by uznać wyznaczone przez model miary ryzyka za nieodpowiednie. Wysokie $p$-wartości sugerują wręcz, że otrzymane liczby przekroczeń są bardzo typowe dla poziomów $99\%$ oraz $97{,}5\%$.
+Jak widać w Tabelach \ref{tbl-tend-var-pvals} oraz \ref{tbl-oned-var-pvals}, zarówno dla 10-dniowych, jak i 1-dniowych $\text{VaR}$ nie mamy podstaw, by uznać wyznaczone przez model miary ryzyka za nieodpowiednie. Uzyskane $p$-wartości nie dają podstaw do odrzucenia hipotezy zerowej ani dla poziomu $99\%$, ani $97.5\%$.
 
 ```{python}
 #| label: tbl-tend-var-pvals
@@ -377,10 +746,9 @@ df = df[["VaR", "0.975", "0.99"]]
 )
 ```
 
-
 ### Testy wsteczne inspirowane FRTB
 
-Na wykresie [-@fig-backtest-099] przedstawiono liczbę przekroczeń wyznaczonego przez model 1-dniowego $\text{VaR}_{0{,}99}$ w 250-dniowych oknach kroczących. Zgodnie ze standardem FRTB [@basel2019] liczba ta nie może w żadnym przypadku przekroczyć 12. W przypadku naszego modelu obserwujemy ich najwyżej 7. Ponadto widzimy, że liczba przekroczeń oscyluje wokół teoretycznej wartości oczekiwanej równej $2{,}5$.
+Na \hyperref[fig-backtest-099]{Wykresie \ref*{fig-backtest-099}} przedstawiono liczbę przekroczeń wyznaczonego przez model 1-dniowego $\text{VaR}_{0.99}$ w 250-dniowych oknach kroczących. Zgodnie ze standardem FRTB [@basel2019] liczba ta nie może w żadnym przypadku przekroczyć 12. W przypadku naszego modelu obserwujemy ich najwyżej 7. Ponadto widzimy, że liczba przekroczeń oscyluje wokół teoretycznej wartości oczekiwanej równej $2.5$.
 
 ```{python}
 #| label: fig-backtest-099
@@ -390,6 +758,17 @@ backtest_result.frtb_plots.plt099
 ```
 
 # Podsumowanie
+
+Przeprowadzona analiza wybranego portfela wykazała, że modele GARCH(1,1) skutecznie wyeliminowały efekty heteroskedastyczności dla wszystkich badanych szeregów, a standaryzowane reszty wykazały wyraźną asymetrię i grube ogony. Zastosowanym rozkładom semiparametrycznym udało się odwzorować te własności, a struktura R-vine copuli pozwoliła elastycznie modelować złożone zależności między aktywami. Ich skuteczność potwierdzają wyniki backtestów: w 250-dniowym oknie kroczącym liczba przekroczeń $\text{VaR}_{99\%}$ ani razu nie zbliżyła się do limitu regulacyjnego FRTB (12 przekroczeń), a formalne testy zgodności na podstawie wyników horyzontu 10-dniowego nie dały podstaw do odrzucenia hipotezy zerowej (dla obu poziomów).
+
+Należy jednak uwzględnić ograniczenia modelu oraz założenia upraszczające:
+
+- **Jednolity horyzont ryzyka**: przyjęto stały horyzont 10-dniowy dla wszystkich aktywów, gdy w rzeczywistości różne klasy aktywów podlegają zróżnicowanym horyzontom płynności,
+- **Uproszczona dynamika szeregu**: pozostawienie autokorelacji reszt dla BTCUSD oraz TLT,
+- **Stałe, równe wagi w portfelu**,
+- **Brak kosztów transakcyjnych**,
+- **Niespójność kalendarza notowań**: wyrównanie rynku 24/7 kryptowalut do dni sesyjnych giełdy USA,
+- **Ograniczony zbiór rodzin copul**: wynikający z potrzeby zmniejszenia złożoności obliczeniowej.
 
 # Bibliografia
 
